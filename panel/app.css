@@ -1,0 +1,3 @@
+/* The drafts are the whole panel here, so there is no list to go back to. */
+#posts .p-back{display:none}
+#wait{padding:20px;color:var(--t3)}

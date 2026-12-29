@@ -1,0 +1,2 @@
+/** What it is by its own first bytes, never by its name. */
+export const kindOf = b => b.length < 24 ? null : b.readUInt32BE(0) === 0x89504e47 && b.toString('latin1', 12, 16) === 'IHDR' ? 'png' : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'jpg' : /^GIF8[79]a/.test(b.toString('latin1', 0, 6)) ? 'gif' : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP' ? 'webp' : null

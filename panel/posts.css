@@ -1,0 +1,87 @@
+/* Drafts of posts. Quiet: one tone above the ground, thin lines, and amber only as a dot, for what waits for the user.
+   Everything is under .pc, .pcs, .p-entry or #posts, so no other sheet is touched. */
+:root{--p-mut:var(--t3);--p-up:var(--col);--p-line:var(--line);--p-ask:var(--amber);--p-no:var(--red)}
+
+/* Shared by the card and the page */
+.p-m{margin:0;font-size:var(--s);line-height:16px;color:var(--p-mut)}
+.p-no{margin:0;font-size:var(--s);line-height:16px;color:var(--p-no)}.p-no:empty{display:none}
+.p-do{display:flex;flex-wrap:wrap;gap:8px}.p-do[hidden]{display:none}
+.pb{padding:4px 12px;border:1px solid transparent;border-radius:8px;font-size:var(--s);line-height:16px;color:var(--p-mut);text-align:center}
+.pb.main{border-color:color-mix(in srgb,var(--t1) 22%,transparent);color:var(--t1)}
+.pb:hover{color:var(--t1);background:color-mix(in srgb,var(--t1) 7%,transparent)}.pb:disabled{opacity:.4;cursor:default;background:none}
+.pb.text{padding:0;border:0;color:var(--t1);text-decoration:underline;text-underline-offset:3px}.pb.text:hover{background:none}
+.p-held{list-style:none;margin:0;padding:0;font-size:var(--s);line-height:16px;color:var(--p-mut)}.p-held b{font-weight:400;color:var(--t1);overflow-wrap:anywhere}
+/* A dot before the state: full, there is something to do; a ring, it asks what became of it; grey, nothing to do now. */
+:is(.pc-go,.pi-go)>b{white-space:nowrap;font-weight:var(--b)}
+:is(.pc-go,.pi-go)>b::before{content:"";display:inline-block;margin-right:8px;vertical-align:.14em;width:6px;height:6px;border-radius:50%;background:var(--p-ask)}
+:is(.pc,.pi).opened b::before{background:none;box-shadow:inset 0 0 0 1.5px var(--p-ask)}
+:is(.pc,.pi).blocked b::before{border-radius:1px}
+:is(.pc,.pi):is(.checking,.failed,.pending,.writing) b::before{background:var(--p-mut)}
+:is(.pc,.pi):is(.checking,.writing) b::before{animation:p-wait 1.6s ease-in-out infinite}@keyframes p-wait{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){:is(.pc,.pi) b::before{animation:none!important}}
+.pi:is(.sent,.maybe,.dropped,.skip) .pi-go>b{font-weight:400;color:var(--p-mut)}.pi:is(.sent,.maybe,.dropped,.skip) .pi-go>b::before{display:none}
+
+/* In 「Needs you」: a line for each draft, and after three a button that says how many more. */
+.pcs>.unfold{height:auto;margin:2px 0 6px;padding:4px 0;font-size:var(--s);line-height:16px;color:var(--p-mut)}.pcs>.unfold:hover{background:none;color:var(--t1);text-decoration:underline;text-underline-offset:3px}
+.pcs{flex:none;margin:8px 2px 2px;padding:7px 9px 4px;border-top:1px solid var(--youl);color:var(--p-mut)}.pcs:first-child{border:0;margin-top:0;padding-top:0}
+.pcs-n{margin-bottom:4px;font-size:var(--s);line-height:16px;color:var(--p-mut)}.pcs-n:hover{color:var(--t1);text-decoration:underline;text-underline-offset:3px}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;padding:5px 0}
+.pc-go{min-width:0}.pc-go>b{display:block;color:var(--t1)}.pc-go>span{display:block;font-size:var(--s);line-height:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--p-mut)}.pc-go:hover>span{color:var(--t1)}.pc-go>small{display:block;font-size:var(--s);line-height:16px;color:var(--p-mut)}
+.pc>.pb{background:var(--btn);border-color:var(--btnl)}.pc>.pb:hover{background:var(--btnh)}
+.pc>.p-no{grid-column:1/-1}
+.p-entry{display:block;padding:8px 12px;font-size:var(--s);line-height:16px;color:var(--p-mut)}.p-entry:hover{color:var(--t1)}
+
+/* The page */
+#posts{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:auto;overscroll-behavior:contain;outline:0;background:var(--page);color:var(--t1);font:var(--m)/20px var(--font);overflow-wrap:anywhere}
+#posts::backdrop{background:none}
+#posts :is(h1,h2,h3,p,dl,dd){margin:0;font:inherit}
+.p-page{max-width:880px;margin:0 auto;padding:0 20px 64px}
+.p-top-bar{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:14px;padding:16px 0 10px;background:var(--page)}.down .p-top-bar{box-shadow:0 1px var(--p-line)}
+#posts h1{display:block;font-size:var(--l);line-height:20px;font-weight:var(--b)}.p-back{display:flex;align-items:center;gap:4px;font-size:var(--s);line-height:24px;color:var(--p-mut)}.p-back:hover{color:var(--t1)}
+#posts .p-m,#posts .p-no,#posts small{font-size:var(--s);line-height:16px}#posts small{color:var(--p-mut)}
+.p-note{margin-top:12px;padding:12px 16px;border:1px solid var(--p-line);border-radius:12px;background:var(--p-up)}.p-note .p-do{margin-top:10px}
+#posts h2{margin:26px 0 8px;font-weight:var(--b)}#posts h2 span{margin-left:6px;font-weight:400;color:var(--p-mut)}
+.pi{scroll-margin-top:60px;border-top:1px solid var(--p-line)}.pi.on{border:1px solid var(--p-line);border-radius:14px;background:var(--p-up)}
+#posts-list>div:has(>.pi.on)+div>.pi:not(.on){border-top-color:transparent}
+.pi-go{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px;align-items:baseline;width:100%;padding:11px 0}.pi.on .pi-go{padding:14px 16px 10px}
+.pi-what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--p-mut)}.pi-go:hover .pi-what{color:var(--t1)}.pi.on .pi-what{white-space:normal}.pi-go>.pi-what:first-child{grid-column:1/3}.pi-go time{font-size:var(--s);color:var(--p-mut)}
+.p-body{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:28px;padding:4px 16px 16px}
+.p-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-width:0}
+.p-text{font:var(--m)/22px var(--font);white-space:pre-wrap}#posts .p-text mark{padding:1px 2px;border-radius:3px;background:color-mix(in srgb,var(--p-ask) 26%,transparent);color:inherit}
+textarea.p-text{display:block;width:100%;min-height:150px;margin:0;padding:12px 14px;border:1px solid var(--p-line);border-radius:10px;outline:0;resize:none;field-sizing:content;background:var(--page);color:inherit}textarea.p-text:focus,.p-set :is(input,textarea):focus{border-color:color-mix(in srgb,var(--t1) 38%,transparent)}textarea[readonly]{opacity:.6}
+#posts .p-count,#posts .p-n{font-size:var(--s);line-height:16px;color:var(--p-mut)}#posts .p-count.over{color:var(--p-no)}
+.p-main .p-held{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;font-size:var(--m);line-height:20px}.p-main .p-held li{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}
+.p-do .p-n{margin-left:auto!important;align-self:center}
+.p-side{font-size:var(--s);line-height:16px}.p-side dt{margin-top:12px;color:var(--p-mut)}.p-side dl:first-child dt:first-child{margin-top:4px}.p-side dd{max-height:180px;overflow:auto}
+.p-kept{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 14px;border:1px solid var(--p-line);border-radius:10px}.p-gone{padding:14px 16px 8px!important}.p-gone+.p-kept{margin:0 16px 16px}
+.p-sets{scroll-margin-top:52px;margin-top:32px;border-top:1px solid var(--p-line)}.p-sets>.p-entry{scroll-margin-top:52px;padding:12px 0}
+/* The same arrow as .fold on the board: it opens here, below itself. */
+.p-sets>.p-entry::after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 1px 8px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}.p-sets>.p-entry[aria-expanded=true]::after{transform:rotate(45deg) translate(-1px,-1px)}
+.p-pane{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;max-width:560px;padding:4px 0 8px}
+.p-turn{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;margin-top:6px}.p-turn .p-flip{width:auto}.p-none{padding:36px 0 8px}
+.p-flip{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;padding:5px 0}.p-flip span{min-width:0}
+.p-flip i{flex:none;position:relative;width:30px;height:18px;border-radius:9px;background:color-mix(in srgb,var(--t1) 16%,transparent)}.p-flip i::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--p-mut)}
+.p-flip[aria-checked=true] i{background:color-mix(in srgb,var(--t1) 42%,transparent)}.p-flip[aria-checked=true] i::after{left:15px;background:var(--t1)}
+.p-set{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.p-set :is(input,textarea){display:block;width:100%;margin-top:4px;padding:8px 12px;border:1px solid var(--p-line);border-radius:10px;outline:0;resize:none;field-sizing:content;font:inherit;color:inherit;background:var(--p-up)}.p-set .p-do{margin-top:4px}
+@media (max-width:700px){.p-page{padding:0 12px 56px}.p-body{grid-template-columns:minmax(0,1fr);gap:14px;padding:2px 12px 14px}.pi.on .pi-go{padding:12px 12px 8px}.pi-go{grid-template-columns:auto minmax(0,1fr) auto}.p-gone+.p-kept{margin:0 12px 12px}}
+/* Too narrow for state and task on one line */
+@media (max-width:480px){.pi-go{grid-template-columns:minmax(0,1fr) auto}.pi-go time{grid-area:1/2}.pi-what{grid-column:1/-1;font-size:var(--s);line-height:16px}.pi-go>.pi-what:first-child{grid-area:1/1;font-size:inherit;line-height:inherit}.p-text{font-size:var(--m);line-height:22px}}
+.p-side:has(>dl:empty){display:none}
+/* The last thing on the page can be scrolled clear of Orca's floating button (see the end of style.css). */
+[data-place=side] .p-page{padding-bottom:96px}
+
+/* The film of a post, played here, and how it gets onto X. Every button stands at the left: Orca's own floating one is at the lower right. */
+.p-film{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font-size:var(--s);line-height:18px}.p-film>img{display:block;width:100%;max-height:320px;object-fit:contain;object-position:left;border-radius:8px}.p-film b{font-weight:var(--b)}.p-film ol{margin:4px 0 10px;padding-left:18px;color:var(--p-mut)}.p-film ol span{color:var(--t1);overflow-wrap:anywhere}
+.p-vid{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:clip;background:#000;box-shadow:0 0 0 1px var(--p-line)}.p-vid :is(video,img){position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}.p-vid>p{position:absolute;inset:auto 0 0;margin:0;padding:8px 10px;background:rgba(0,0,0,.72);color:#fff;font-size:var(--s);line-height:18px;text-align:center}
+.p-play{position:absolute;inset:0;display:grid;place-items:center;width:100%;color:#fff}.p-play i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.66);box-shadow:0 0 0 1px rgba(255,255,255,.3)}.p-play:hover i{background:rgba(0,0,0,.85)}.p-vid .p-play svg{width:24px;height:24px;fill:currentColor;stroke:none}.p-play span{position:absolute;right:8px;bottom:8px;padding:0 6px;border-radius:5px;background:rgba(0,0,0,.7);font-size:var(--s);line-height:18px;font-variant-numeric:tabular-nums}.p-play:focus-visible{outline-offset:-3px}
+.p-music{display:grid;gap:6px}.p-music em{font-style:normal;color:var(--p-mut)}.p-moods{display:flex;flex-wrap:wrap;gap:6px}.p-moods button{padding:4px 11px;border:1px solid var(--p-line);border-radius:8px;font-size:var(--s);line-height:16px;color:var(--p-mut)}.p-moods button:hover{color:var(--t1)}.p-moods [aria-pressed=true]{color:var(--t1);background:color-mix(in srgb,var(--t1) 10%,transparent);border-color:color-mix(in srgb,var(--t1) 24%,transparent)}
+.p-iss ul{margin:4px 0 0;padding-left:18px}.p-iss li{overflow-wrap:anywhere}.p-cred{color:var(--p-mut)}
+.p-again{display:grid;justify-items:start;gap:4px}.p-again .pb{border-color:var(--p-line)}
+/* The same in an opened card: under what the task is, before its pictures. */
+.p-card{margin:0 0 20px;padding:14px 16px 16px;border:1px solid var(--thin)!important;border-radius:14px;background:var(--box)}.p-card .pi-go{padding:0 0 10px}.p-card .pi-what{white-space:normal}.p-card .p-text{color:var(--hi);overflow-wrap:anywhere}
+.p-card .p-text mark{padding:1px 2px;border-radius:3px;background:color-mix(in srgb,var(--p-ask) 26%,transparent);color:inherit}.p-card .p-n{margin:0;font-size:var(--s);line-height:16px;color:var(--p-mut)}[data-place=side] .p-card .p-do .p-n{margin-right:44px}
+@container one (max-width:520px){.p-card{padding:12px 12px 14px}}
+.p-steps{display:grid;gap:4px;padding:12px;border:1px solid var(--p-line);border-radius:8px}.p-film .p-steps ol{margin:4px 0 0;display:grid;gap:10px}.p-steps .p-do{margin-top:6px}.p-steps li span{color:var(--t1);overflow-wrap:anywhere}
+.p-reply{display:grid;justify-items:start;gap:4px;padding-left:12px;border-left:2px solid var(--p-line);font-size:var(--s)}.p-reply b{font-weight:var(--b)}.p-reply .pb,.p-file{border-color:var(--p-line)}
+.p-steps .pb{border-color:var(--p-line)}
+.p-file{position:relative;display:inline-block;cursor:pointer;overflow:hidden}.p-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.p-file:focus-within{outline:2px solid var(--ring,currentColor);outline-offset:2px}

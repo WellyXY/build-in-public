@@ -1,0 +1,18 @@
+[
+ { "id": "rel-1", "want": "big", "repo": "me/paperboat", "tag": "v2.0.0", "notes": "# New\n- **Lists without a signal** (#11): every list stays on the phone, and changes are sent once there is a connection again.\n- **Move to another list** (#12): an item gets a \"Move\" option.\n# Fixes\n- Search ignores capital letters (#13)." },
+ { "id": "rel-2", "want": "big", "repo": "me/lanternfish", "tag": "v4.0.0", "notes": "## Highlights\n* **Shared folders:** write notes together with people you invite. (#21)\n* **Calendar:** look through notes by month. (#22)" },
+ { "id": "rel-3", "want": "big", "repo": "me/inkwell", "tag": "v0.9.0", "notes": "### Highlights\n- Diagrams #31\n- Search inside a drawing #32\n- Crop a picture #33\n### Breaking changes\n- The old file format is gone #34" },
+ { "id": "rel-4", "want": "big", "repo": "me/tidepool", "tag": "v3.0.0", "notes": "Text can now be edited right in the page: click a word and type.\n- New tool that says whether a document can be read aloud\n- New \"Clear history\" button" },
+ { "id": "rel-5", "want": "small", "repo": "me/lanternfish", "tag": "v4.0.1", "notes": "### Features\n* sort notes by the day they were changed (#41)\n### Bug Fixes\n* lists with check boxes are no longer split in two\n* fewer database queries (#43)" },
+ { "id": "rel-6", "want": "small", "repo": "me/tidepool", "tag": "v3.0.4", "notes": "### Bug Fixes\n- Fix: a form was sent twice (#51)\n- Fix: shortcuts worked behind an open window (#52)\n- Fix: rounded corners overlapped (#53)" },
+ { "id": "rel-7", "want": "small", "repo": "me/reelhouse", "tag": "v12.4", "notes": "This release only fixes bugs. Make a backup before you upgrade.\n* Update to a newer runtime (#61)" },
+ { "id": "rel-8", "want": "small", "repo": "me/inkwell", "tag": "v0.9.1", "notes": "Hotfix:\n- Printing did not work on some computers\n- Better error messages\nIn case you missed 0.9.0, it brought:\n- Diagrams\n- Search inside a drawing" },
+ { "id": "card-1", "want": "big", "title": "Lists without a signal", "text": "Every shopping list can be opened and changed without a connection. It is in the version people can install today." },
+ { "id": "card-2", "want": "big", "title": "See what the other person put in the cart", "text": "Two people with one list see at once what the other one has ticked off. Tried on two phones." },
+ { "id": "card-3", "want": "big", "title": "Turn a recipe into a shopping list", "text": "Paste the address of a recipe and its ingredients become a list, sorted by the aisles of the shop." },
+ { "id": "card-4", "want": "big", "title": "Read a list aloud", "text": "The phone reads the list while you walk through the shop, and you say \"done\" to tick something off." },
+ { "id": "card-5", "want": "small", "title": "Clearer words for the repeat setting", "text": "\"0 9 * * 1\" is shown as \"Every Monday at 9\". Waits for a review.", "waiting": true },
+ { "id": "card-6", "want": "small", "title": "New color for the add button", "text": "The button is orange now, like the icon." },
+ { "id": "card-7", "want": "small", "title": "Move the backups to another server", "text": "Nobody who uses the app notices anything. All backups were compared." },
+ { "id": "card-8", "want": "small", "title": "Tidy up the build scripts", "text": "Two old scripts are gone and the other three have clearer names." }
+]

@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 2,
+  "id": "build-in-public",
+  "name": "Build in Public",
+  "version": "0.1.0",
+  "description": "Finish something big, and a draft post for X is waiting, with a short video when there are screenshots to show. Your own Claude Code writes it from your finished tasks and releases. Nothing is posted until you press Post on X yourself.",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "cover": { "path": "images/cover.png", "alt": "A draft post waiting in Orca, with a short video that plays in the draft" },
+  "engines": { "orca": ">=1.4.300" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "contributes": {
+    "panels": [{ "id": "posts", "title": "Build in Public", "icon": "rocket", "entry": "panel/index.html", "ui": "html" }],
+    "events": [{ "on": "agent.status.changed" }]
+  },
+  "capabilities": [{ "kind": "agent:read" }]
+}

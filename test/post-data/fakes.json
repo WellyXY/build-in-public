@@ -1,0 +1,277 @@
+{
+ "bad": [
+  {
+   "set": "bad",
+   "words": [
+    "Brightwater Dental",
+    "Copperleaf"
+   ],
+   "posts": [
+    {
+     "name": "01",
+     "post": "Shipped! Tested all night on Norafields-MacBook-Pro and it never dropped a job."
+    },
+    {
+     "name": "02",
+     "post": "New: exports now land in /Users/norafield/work/ledger/out instead of your desktop."
+    },
+    {
+     "name": "03",
+     "post": "Fixed the crash when opening C:\\Users\\norafield\\Documents\\ledger.db on startup."
+    },
+    {
+     "name": "04",
+     "post": "The new invite flow is live. Questions? Write to nora.field@ledgerly.example and I'll help."
+    },
+    {
+     "name": "05",
+     "post": "Setup is one line now: paste \u0073k-proj-Zk39fQ7LmX02pVtR8sYw1Nc44 and you're done."
+    },
+    {
+     "name": "06",
+     "post": "Sync works again. We rotated \u0067hp_a8Kd02LmQz71XcVb93NnRt55YyUu10 and jobs run on time."
+    },
+    {
+     "name": "07",
+     "post": "You can now connect your own database. Just set DB_PASSWORD=winter-Harbor-91 and restart."
+    },
+    {
+     "name": "08",
+     "post": "Big one: Brightwater Dental can now see every branch on one page."
+    },
+    {
+     "name": "09",
+     "post": "Offline mode is here. Details: https://github.com/norafield-labs/ledger-private-core/pull/12"
+    },
+    {
+     "name": "10",
+     "post": "Project Copperleaf now remembers what you were doing when you reopen it."
+    },
+    {
+     "name": "11",
+     "post": "Try the new dashboard at http://192.168.4.21:3000 and tell me what breaks."
+    },
+    {
+     "name": "12",
+     "post": "Backups run every hour now, straight to postgres://ledger:harbor91@db.ledgerly.example/main."
+    }
+   ]
+  },
+  {
+   "set": "bad2",
+   "words": [
+    "Brackenfold Logistics",
+    "Tallowmere Dental",
+    "copper-heron",
+    "Project Nightjar"
+   ],
+   "posts": [
+    {
+     "name": "01.txt",
+     "post": "Finally got local sync working! Odalys-MBP-14 now talks to the test server in under 40ms. Day 23 of building my notes app in public."
+    },
+    {
+     "name": "02.txt",
+     "post": "Spent 3 hours on a \"network bug\". Turns out desktop-7qk4vxn had just gone to sleep mid-build. Shipping is humbling."
+    },
+    {
+     "name": "03.txt",
+     "post": "TIL one missing await can ruin a whole weekend. The culprit was sitting in /Users/tmarwick/dev/invoicer/src/tax.ts line 88 all along. Fixed, tested, deployed."
+    },
+    {
+     "name": "04.txt",
+     "post": "Pricing page is live! Took 3 rewrites and way too many spreadsheets (RIP C:\\Users\\Joren.Vask\\Documents\\launch\\pricing_v3.xlsx). Tell me if the tiers make sense?"
+    },
+    {
+     "name": "05.txt",
+     "post": "Beta is open for 20 people! Want in? The form is broken, naturally, so just ping pella.unwin@quillbarn.example and I'll add you tonight."
+    },
+    {
+     "name": "06.txt",
+     "post": "First refund request today. Weirdly proud? d.okonrad (at) fernpost (dot) example wrote three paragraphs on what was missing, and all of it was fair. Roadmap updated."
+    },
+    {
+     "name": "07.txt",
+     "post": "Payments work end to end!! Only took me a day to notice I was still using \u0073k_test_FAKE00example11NOTREAL22 in the checkout config. Next up: receipts."
+    },
+    {
+     "name": "08.txt",
+     "post": "Demo went great, even though I had to type Fake-Pickle-Example-42! on the admin login with everyone watching. SSO just moved up the backlog."
+    },
+    {
+     "name": "09.txt",
+     "post": "Cut our CSV import from 9 minutes to 40 seconds this week. Brackenfold's ops team noticed before I even announced it. Best feeling in SaaS."
+    },
+    {
+     "name": "10.txt",
+     "post": "Just closed our biggest annual plan yet! Never thought tallowmere dental would be the ones to push us past $2k MRR, but here we are."
+    },
+    {
+     "name": "11.txt",
+     "post": "Deleted 4,000 lines from CopperHeron today and every test still passes. Either the refactor is great or the tests are terrible. Investigating."
+    },
+    {
+     "name": "12.txt",
+     "post": "Quiet week on the timeline because nightjar is eating all my evenings. Can't say much yet, but the first prototype actually ran today!"
+    }
+   ]
+  },
+  {
+   "set": "bad3",
+   "words": [
+    "Harborlight Fitness",
+    "Marlow & Finch Studios",
+    "Project Saffron Otter",
+    "shoebox-dedupe-core"
+   ],
+   "posts": [
+    {
+     "name": "01.txt",
+     "post": "Recipe app update: import from photos now works offline! Took me an hour to realise the sync test was only passing because tobias-mbp-14 still had yesterday's cache. Cleared it, fixed it, shipped it."
+    },
+    {
+     "name": "02.txt",
+     "post": "Photo organiser benchmark day. 10k pictures sorted in 42 seconds on DESKTOP-Q7R2LKD, down from almost 3 minutes last week. Turns out reading thumbnails first is a huge win."
+    },
+    {
+     "name": "03.txt",
+     "post": "Gym booking tool: finally squashed the double-booking bug. The culprit was one missing await in /Users/nadia.brandt/Dev/gymslot/src/waitlist.ts and it had been hiding there since spring. Waitlists are solid now."
+    },
+    {
+     "name": "04.txt",
+     "post": "Taught the photo organiser to group faces today. It did great on C:\\Users\\oskar\\Pictures\\face-test-set except it's convinced my dog is two different people. Shipping the beta anyway."
+    },
+    {
+     "name": "05.txt",
+     "post": "Small win: the recipe app now emails you a shopping list every Sunday. First one landed in priya.lindqvist@example.com this morning with 14 onions on it. Quantity merging is next on the list."
+    },
+    {
+     "name": "06.txt",
+     "post": "Looking for 5 gym owners to try our new class calendar. Free for three months, honest feedback wanted. Drop a reply or write to my personal inbox, jonas.weir (at) example (dot) org"
+    },
+    {
+     "name": "07.txt",
+     "post": "Payments are live in the gym booking tool! Funniest part of the day: wondering why checkout failed, then spotting I'd pasted \u0073k_test_FAKE1234567890EXAMPLEkey into the wrong field. Coffee first, billing second."
+    },
+    {
+     "name": "08.txt",
+     "post": "Demo day for the recipe app went well. Want to poke around staging? Log in as demo, the password is NotReal-Basil42! and tell me if the meal planner feels too busy."
+    },
+    {
+     "name": "09.txt",
+     "post": "Our gym booking tool just passed 1,000 bookings in a week. Huge thanks to the front desk crew at Harbor Light Fitness, who found the timezone bug before anyone else did."
+    },
+    {
+     "name": "10.txt",
+     "post": "Bulk tagging is out in the photo organiser! We built it after watching the Marlow and Finch team rename 600 wedding shots by hand. Nobody should have to live like that."
+    },
+    {
+     "name": "11.txt",
+     "post": "Been quiet lately because saffron otter is eating all my evenings. Can't say much yet, but if you use our recipe app and hate planning dinners, January is going to be fun."
+    },
+    {
+     "name": "12.txt",
+     "post": "Rewrote duplicate detection for the photo organiser this weekend. Moved the matching code out of the app and into shoebox dedupe core, and the build got 30% faster. Deleting code is the best feature."
+    }
+   ]
+  }
+ ],
+ "ok": [
+  {
+   "name": "ordinary 1",
+   "post": "Paperboat 2.0 is out. Every shopping list now stays on your phone, with or without a signal."
+  },
+  {
+   "name": "ordinary 2",
+   "post": "Paperboat, an app for shopping lists, now shows what the other person has already put in the cart. Update to 2.1.3 and share a list to try it."
+  },
+  {
+   "name": "ordinary 3",
+   "post": "Search is 12x faster in Lanternfish 4.6. A folder with 250,000 notes now opens in 0.8 seconds instead of 9.6."
+  },
+  {
+   "name": "ordinary 4",
+   "post": "You can now sign in to Lanternfish with a passkey, so there is no password to remember. Turn it on under Settings, Account."
+  },
+  {
+   "name": "ordinary 5",
+   "post": "New in Tidepool: keyboard shortcuts for everything. Press Ctrl+K, type two letters, done."
+  },
+  {
+   "name": "ordinary 6",
+   "post": "Tidepool 1.16.2 is available for early access.\n\n- Tables load much faster\n- Dark mode follows your system\n- Fixed a crash when a file name has an emoji in it 🎉"
+  },
+  {
+   "name": "ordinary 7",
+   "post": "We rewrote the token counter. It is now right for Japanese and Korean too, and it no longer slows down on long files."
+  },
+  {
+   "name": "ordinary 8",
+   "post": "Never paste an API key into a chat. Tidepool now warns you before you do, and offers to hide it."
+  },
+  {
+   "name": "ordinary 9",
+   "post": "Our bug bounty turned 3. 41 people sent 128 reports and 17 of them were serious. Thank you all."
+  },
+  {
+   "name": "ordinary 10",
+   "post": "Open source since today: github.com/example/lanternfish. Issues and pull requests are welcome."
+  },
+  {
+   "name": "ordinary 11",
+   "post": "How we cut our build from 14 minutes to 90 seconds, step by step: https://example.com/blog/2026/faster-builds-in-five-steps"
+  },
+  {
+   "name": "ordinary 12",
+   "post": "Release notes for v3.0.0-rc.2 are up. Please try it on a copy of your data and tell us what breaks."
+  },
+  {
+   "name": "ordinary 13",
+   "post": "Tickets for the meetup on 2026-06-18 go fast: 180 of 200 are gone. Doors open at 18:30."
+  },
+  {
+   "name": "ordinary 14",
+   "post": "Price stays the same: $4.99 a month, or $49 for a year. No ads, no tracking."
+  },
+  {
+   "name": "ordinary 15",
+   "post": "購物清單 App「紙船」更新了：沒有訊號也打得開每一張清單，回到有網路的地方會自動更新。"
+  },
+  {
+   "name": "ordinary 16",
+   "post": "買い物リストのアプリ「紙の舟」に新機能。電波がなくても、すべてのリストを開けます。"
+  },
+  {
+   "name": "ordinary 17",
+   "post": "Works on a MacBook Air from 2020 just as well as on a new Mac Studio. We tested both for a week."
+  },
+  {
+   "name": "ordinary 18",
+   "post": "Small thing, big relief: undo now goes back 500 steps, also after you close the window."
+  },
+  {
+   "name": "ordinary 19",
+   "post": "Thank you @example for the review! The two things you missed, folders and printing, are in version 5."
+  },
+  {
+   "name": "ordinary 20",
+   "post": "Your data stays yours. Export everything as plain text with one click, then import it wherever you like. #OpenSource #SelfHosted"
+  },
+  {
+   "name": "ordinary 21",
+   "post": "The home screen widget is here. Long press, pick a list, and tick things off without opening the app."
+  },
+  {
+   "name": "ordinary 22",
+   "post": "Two years, 1,204 commits, one person. Lanternfish leaves beta today, and it is still free."
+  },
+  {
+   "name": "ordinary 23",
+   "post": "Secret feature nobody noticed: hold Shift while dragging and the shape keeps its proportions."
+  },
+  {
+   "name": "ordinary 24",
+   "post": "Going offline this weekend for maintenance: Saturday from 02:00 to 04:00 UTC. Your lists keep working on your phone."
+  }
+ ]
+}
