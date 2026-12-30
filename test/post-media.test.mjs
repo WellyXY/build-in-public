@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import { inPost, make } from '../src/post/media.mjs'
 import { find } from '../src/post/ask.mjs'
 import { film as real, openPage } from '../src/post/render.mjs'
+import { start, under } from '../src/post/music.mjs'
 import { covered, endPlace, seenBy, stage } from '../src/post/stage.mjs'
 import { fetchOpen, shownIn } from '../src/post/pictures.mjs'
 import { demoOf, releaseStory } from '../src/post/sources.mjs'
@@ -446,6 +447,13 @@ test('a music file of the user\'s own: only one that is there is kept; it reache
 })
 
 const CHROME = process.env.CHROME, FFMPEG = find('ffmpeg')
+test('music with no sound in it, and a list that names another file, also when it is called .mp3: nothing is played from them, and nobody waits', { skip: !FFMPEG && 'needs ffmpeg' }, () => {
+  const dir = temp(), at = f => path.join(dir, f), run = (a, o = {}) => spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-nostdin', '-y', ...a], { timeout: 2e4, ...o })
+  run(['-f', 'lavfi', '-i', 'sine', '-t', '0', at('empty.wav')]); run(['-f', 'lavfi', '-i', 'sine', '-t', '2', '-f', 'mpegts', at('other.ts')]); run(['-f', 'lavfi', '-i', 'sine', '-t', '1', at('song.wav')])
+  for (const f of ['list.m3u8', 'list.mp3']) fs.writeFileSync(at(f), `#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\n${at('other.ts')}\n#EXT-X-ENDLIST\n`)
+  for (const [f, sounds] of [['empty.wav', false], ['list.m3u8', false], ['list.mp3', false], ['song.wav', true]]) { const r = run(start(at(f))); assert.equal(r.error, undefined, f); assert.equal(r.stdout.length > 0, sounds, f) }
+  for (const f of ['list.m3u8', 'list.mp3']) { run([...under(at(f), 1), at('out.wav')]); assert.ok(!fs.existsSync(at('out.wav')), f) }
+})
 test('a real film: silent without music; a short file lasts to the end; one that is no sound gives a silent film; no name of the file is in it', { skip: !(CHROME && FFMPEG) && 'needs CHROME and ffmpeg' }, async () => {
   const dir = temp(), run = (...a) => { const r = spawnSync(FFMPEG, ['-hide_banner', '-y', ...a], { encoding: 'utf8' }); return r.stderr }, at = f => path.join(dir, f)
   run('-f', 'lavfi', '-i', 'sine=440:duration=1', '-metadata', 'title=Secret Title', '-metadata', 'artist=Secret Artist', at('Secret Name.mp3')); fs.writeFileSync(at('picture.mp3'), png)

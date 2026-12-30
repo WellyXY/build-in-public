@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2
+
+- Leave out what must not go to Claude: tasks with certain words in them, tasks of a bot, or single tasks. It is checked on your computer, before a task is queued and again before anything of it is sent. Drafts and tasks from earlier versions are checked too.
+- **Don't write this** beside every task that waits, with **Undo**. What is left out is listed with the reason, and nothing is deleted.
+- If the list of what to leave out can't be read, nothing is written and the page says why.
+- Hours it may work, such as 09:30-23:30. Outside them nothing goes to Claude and no video is made.
+- The page says what is read and sent before you turn the plugin on.
+- Music: a file with no sound in it no longer stops the video, and a playlist no longer plays other files.
+- The README has the step to add the community catalog.
+
 ## 0.1.1
 
 - The music and the small sounds that came with the plugin are gone, because Orca's plugin directory takes no audio files. Videos are now silent.

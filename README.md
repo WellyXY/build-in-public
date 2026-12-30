@@ -57,16 +57,41 @@ orca plugin install WellyXY/build-in-public
 
 Orca shows what the plugin can do and prints a command ending in `--approve <fingerprint>`. Run that command to approve the plugin and finish.
 
-**From Orca's community catalog:** open Settings → Plugins, search for "Build in Public", and install it. If the search doesn't find it, the catalog doesn't list it yet; [its page in the directory](https://orca.dev/plugins/wellyxy/build-in-public) shows the status. Install it from GitHub until then.
+**From Orca's community catalog:** press **Open in Orca** on [its page in the directory](https://orca.dev/plugins/wellyxy/build-in-public). Or by hand:
+
+1. Open Settings → Plugins.
+2. The first time only, add the community catalog with **Add marketplace**: URL `https://github.com/stablyai/orca-community-plugins.git`, Ref `main`. Without this step the search finds nothing.
+3. Search for "Build in Public" and choose **Install**.
 
 ## Set it up
 
 1. Open **Build in Public** in the right sidebar.
-2. Turn on **Write drafts automatically**. It starts off, and until you turn it on nothing is read and no AI is asked. (If Task Cards already wrote drafts on this computer, it keeps the setting you have there.)
-3. Under **Settings** on the same page, choose the language of your posts, words that must never appear (such as a client's name), and private projects whose names may appear.
-4. Under **Projects to watch**, choose which projects' releases count. Your own are on, other people's are off. The list appears after the first look at GitHub.
+2. Is there work that must not go to Claude, such as a client's or your employer's? Press **Choose what is left out** first, see [What it reads, and how to leave something out](#what-it-reads-and-how-to-leave-something-out).
+3. Turn on **Write drafts automatically**. It starts off, and until you turn it on nothing is read and no AI is asked. (If Task Cards already wrote drafts on this computer, it keeps the setting you have there.)
+4. Under **Settings** on the same page, choose the language of your posts, words that must never appear (such as a client's name), and private projects whose names may appear.
+5. Under **Projects to watch**, choose which projects' releases count. Your own are on, other people's are off. The list appears after the first look at GitHub.
 
 Only what you finish after turning it on is looked at.
+
+### What it reads, and how to leave something out
+
+Once it is on, **every task that any of your Orca bots finishes is sent to Claude**, through your own Claude Code: its title, notes, comments, agents' reports and, for a video, its pictures. Claude decides whether it is worth a post. New releases of the projects you watch are sent as well. From the start nothing is left out, because the plugin can't know what is private to you.
+
+Under **Settings → What is never written about** you can leave out:
+
+- **Tasks with these words**, such as a client's name. All of the task is searched: title, notes, every comment, agents' reports and the names of attached pictures. Capitals, full-width letters, and spaces or dashes between the parts make no difference. A word is also found inside a longer one, so very short words leave out more than you may want. This holds for releases too.
+- **Tasks of a bot**: switch the bot off. A bot you make later starts on.
+- **Single tasks**, by number. Or press **Don't write this** beside a task that waits to be written, and **Undo** to take it back.
+
+It is compared on this computer, by fixed rules and without AI: once before a task is queued, and again right before anything of it is sent. That also holds for drafts you already have, and when you press Write it again, Save or Make a video. What is left out is listed under **Left out** with the reason. Nothing of it is deleted, and it comes back when you change the list.
+
+If the list can't be read, or is gone, nothing at all is written and the page says why.
+
+What it can't do: a word that stands only inside a picture isn't noticed, and what was sent to Claude before you left it out can't be taken back.
+
+### Hours
+
+Under **Settings → Hours it may work** you can write, for example, `09:30-23:30`. Outside them nothing is sent to Claude and no video is made, also when you press a button; it goes on by itself when they begin, if Orca is open. No new draft begins in the last 15 minutes and no new video in the last 40. A video that isn't done by then is made again later. From the start there are no hours, so that it works whenever you do.
 
 ### The last line of each post
 
@@ -89,12 +114,12 @@ The video is made in the background and usually takes 10 to 30 minutes. The word
 
 #### Music
 
-The plugin brings no music, so its videos are silent. To have music under them, enter the whole path of a music file on your computer under **Settings → Music for your videos**. On a Mac, select the file in Finder and press Option-Command-C to copy its path. MP3, M4A and WAV work, and so does anything else `ffmpeg` can read.
+The plugin brings no music, so its videos are silent. To have music under them, enter the whole path of a music file on your computer under **Settings → Music for your videos**. On a Mac, select the file in Finder and press Option-Command-C to copy its path. MP3, M4A, WAV, AIFF, FLAC and OGG work. Playlists such as `.m3u8` don't: the plugin opens only the file you name, never others that it points to.
 
 - It counts for videos made from then on. For a draft that already has a video, press **Make another video**; that uses your Claude usage again.
 - The music begins at the start of the file, starts over if the file is shorter than the video, and fades out at the end.
 - Use only music you have the right to use. The plugin doesn't know whose it is, so if its license asks for the maker's name, write that in the post or the first reply yourself.
-- If the file can't be used, the video is made without sound and the draft says so.
+- If the file can't be used, or has no sound in it, the video is made without sound and the draft says so.
 
 #### Like a video you know
 
@@ -120,7 +145,7 @@ Turn off **Write drafts automatically**. It stops at once, and drafts already wr
 **Full access.** Orca runs this plugin's code as a normal program on your computer, so it asks you to trust it with full access. The plugin uses that to:
 
 - **Run `orca`**, only to read: your bots, their tasks with notes, comments and agents' reports, and the list of projects open in Orca.
-- **Run `claude`** to choose, write and check posts. The notes of a finished task or release go to Claude through your own Claude Code, in a session with no tools and none of your settings.
+- **Run `claude`** to choose, write and check posts. The notes, comments and reports of a finished task, or the notes of a release, go to Claude through your own Claude Code, in a session with no tools and none of your settings. [What you leave out](#what-it-reads-and-how-to-leave-something-out) doesn't.
 - **Run `gh` and `git`**, only to read: releases, changes and repository names from GitHub. Without `gh` it asks `api.github.com` directly. Before a project link may appear in a post, it checks on `github.com` that the project is public.
 - **Open the address of your product.** If you use Task Cards and the card of a finished task names the product with its `https` address, the plugin opens that address, without any of your sign-ins, to see whether a stranger can open it. Only then may it stand in the post. If it is a project on GitHub, screenshots are looked for there too. The plugin doesn't open addresses inside a network, pages to sign in, or work documents such as Google Docs, Notion and Figma.
 - **Know which words are private:** it reads this computer's name, your login name and your git email address. They are only compared with the draft and are not sent anywhere.
@@ -148,6 +173,8 @@ A video takes about 13 questions, with pictures, so it costs much more of your u
 ## With Task Cards
 
 Task Cards can write the same drafts. Both plugins use the same folder, so with both installed you still get one draft for each thing, and one switch and one daily limit for the two. A change in one shows in the other.
+
+**Versions of Task Cards that write drafts themselves don't know what you leave out here, or your hours.** Update Task Cards, or turn it off, if you leave something out.
 
 ## Remove it
 

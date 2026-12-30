@@ -20,7 +20,7 @@ export default function activate(orca) {
   orca.events.on('agent.status.changed', () => p.poke())
   stop = () => p.stop()
   orca.panels.handle('board.get', () => ({ posts: p.list() }))
-  for (const k of ['opened', 'sent', 'pick', 'film', 'own', 'drop', 'back', 'again', 'edit', 'set']) orca.panels.handle(`post.${k}`, input => p[k](input ?? {}))
+  for (const k of ['leave', 'take', 'anew', 'opened', 'sent', 'pick', 'film', 'own', 'drop', 'back', 'again', 'edit', 'set']) orca.panels.handle(`post.${k}`, input => p[k](input ?? {}))
   orca.panels.handle('post.media', input => p.media(input ?? {}))
   orca.panels.handle('post.part', input => p.part(input ?? {}))
   orca.panels.handle('post.file', async ({ id, watch, track } = {}) => { const f = p.fileOf(id, 'file', track ?? null); if (!f) return { ok: false, error: 'gone' }; const { showFile } = await import('./open.mjs'); return showFile(f, watch === true) })

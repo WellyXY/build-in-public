@@ -5,7 +5,7 @@ Pull requests are welcome.
 - **Small changes**, such as a bug fix, a typo or clearer wording: open a pull request directly.
 - **Bigger changes**, such as a new feature, a new permission or a different layout: [open an issue](https://github.com/WellyXY/build-in-public/issues) first, so we can agree on the idea before you spend time on it.
 
-Two things stay as they are: the plugin never posts by itself, and a newly installed plugin does nothing until its switch is turned on.
+Three things stay as they are: the plugin never posts by itself, a newly installed plugin does nothing until its switch is turned on, and every question to the AI goes through `tell` in `src/post/index.mjs`, which holds back what the user leaves out.
 
 ## Get the code
 
@@ -57,6 +57,7 @@ CHROME=/path/to/chrome-headless-shell orca plugin test .
 If you change how something works, add or update a test:
 
 - `test/post.test.mjs`: what gets a post, how it is written, and the limits.
+- `test/post-exclude.test.mjs`: what the user leaves out, and the hours. Nothing of it may reach the AI.
 - `test/post-leak.test.mjs`: what is held back as private.
 - `test/post-media.test.mjs`: pictures, videos, music and the last line.
 - `test/post-worker.test.mjs`: the whole plugin, from a finished task to a post.

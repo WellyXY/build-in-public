@@ -6,10 +6,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { envFor, find } from './ask.mjs'
-import { cues, under } from './music.mjs'
+import { cues, start, under } from './music.mjs'
 
 export const FPS = 60
 const LONG = 6e5 // for one film, at the very most
+const SONG = 6e4 // to read the user's music
 const LOUD = -14.5, PEAK = .8 // LUFS, and the highest a wave may go: about -2 dB
 const SHELL = /^chrome-headless-shell(?:\.exe)?$|^headless_shell$/
 
@@ -73,8 +74,8 @@ export const openPage = async (chrome, signal, at = os.tmpdir()) => { // `at`: w
 }
 
 /** Runs ffmpeg and gives what it wrote to its output, or with `say` what it told of itself. */
-const ff = (bin, args, { input = null, signal, say = false } = {}) => new Promise((ok, no) => {
-  const p = spawn(bin, ['-hide_banner', '-loglevel', say ? 'info' : 'error', '-nostats', '-nostdin', '-y', ...args], { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'], env: envFor(), signal, killSignal: 'SIGKILL', timeout: LONG }), out = []; let bad = ''
+const ff = (bin, args, { input = null, signal, say = false, timeout = LONG } = {}) => new Promise((ok, no) => {
+  const p = spawn(bin, ['-hide_banner', '-loglevel', say ? 'info' : 'error', '-nostats', '-nostdin', '-y', ...args], { stdio: [input ? 'pipe' : 'ignore', 'pipe', 'pipe'], env: envFor(), signal, killSignal: 'SIGKILL', timeout }), out = []; let bad = ''
   p.stdout.on('data', d => out.push(d)); p.stderr.on('data', d => { bad = (bad + d).slice(say ? -6e4 : -400) })
   p.on('error', no); p.on('close', (c, sig) => c === 0 ? ok(say ? bad : Buffer.concat(out)) : no(new Error(`ffmpeg: ${bad.trim().slice(-400) || (sig ? `stopped by ${sig}` : `ended with ${c}`)}`)))
   if (input) { p.stdin.on('error', () => {}); input(p.stdin).then(() => p.stdin.end(), e => { p.kill('SIGKILL'); no(e) }) }
@@ -116,7 +117,7 @@ export const film = async ({ page, ffmpeg, file, music = null, need, signal }) =
   try {
     let was = null
     // The words of ffmpeg name the file, so they are not passed on.
-    if (music) try { await ff(ffmpeg, [...under(music, times.end), '-map_metadata', '-1', '-c:a', 'pcm_s24le', wav], { signal }); was = await loudness(ffmpeg, wav, signal); if (!(was.lufs > -60)) was = null } catch { if (signal?.aborted) throw new Error('stopped') }
+    if (music) try { if (!(await ff(ffmpeg, start(music), { signal, timeout: SONG })).length) throw new Error('no sound'); await ff(ffmpeg, [...under(music, times.end), '-map_metadata', '-1', '-c:a', 'pcm_s24le', wav], { signal, timeout: SONG }); was = await loudness(ffmpeg, wav, signal); if (!(was.lufs > -60)) was = null } catch { if (signal?.aborted) throw new Error('stopped') }
     await ff(ffmpeg, ['-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', ...was ? ['-i', wav] : [], '-map', '0:v', ...was ? ['-map', '1:a'] : [], '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', ...was ? ['-af', `volume=${(LOUD - was.lufs).toFixed(2)}dB,alimiter=limit=${PEAK}:level=false`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : [], '-map_metadata', '-1', '-movflags', '+faststart', t], { signal, input: async to => {
       for (let i = 0; i < n; i++) {
         if (Date.now() > late) throw new Error('it took too long')

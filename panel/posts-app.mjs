@@ -7,7 +7,7 @@ import { bytes, EVERY, nap, whole } from './look.mjs'
 import { b64 } from './shots.mjs'
 import { clipOf, editing, keyOf, pageOpen, plainError, postOf, postsPage, queue, REPLY, trackOf, weigh } from './posts.mjs'
 
-const LISTS = ['words', 'allow', 'accounts'], setKey = k => `post-set:${k}`
+const LISTS = ['words', 'allow', 'accounts', 'leaveWords', 'leaveCards'], RULE = { leaveWords: 'words', leaveCards: 'cards' }, setKey = k => `post-set:${k}`
 const lines = s => [...new Set(s.split('\n').map(x => x.trim()).filter(Boolean))]
 
 /** `s`: the panel's state. `ask(name, input)`: one request, never throws. `draw()`: redraws the panel, which calls `draw(board)` here. */
@@ -17,7 +17,7 @@ export const postsPanel = ({ s, ask, draw: redraw }) => {
   const items = () => board?.posts?.items ?? [], find = id => items().find(t => t.id === id)
   const folds = () => s.folds ??= {}, drafts = () => s.drafts ??= {}
   const oops = (id, words) => { s.postOops = { ...s.postOops, [id]: words } }
-  const now = k => LISTS.includes(k) ? (board?.posts?.[k] ?? []).join('\n') : board?.posts?.[k] ?? ''
+  const now = k => k === 'hours' ? (h => h ? `${h.from}-${h.to}` : '')(board?.posts?.rules?.hours) : RULE[k] ? (board?.posts?.rules?.[RULE[k]] ?? []).join('\n') : LISTS.includes(k) ? (board?.posts?.[k] ?? []).join('\n') : board?.posts?.[k] ?? ''
   const isReply = x => x.dataset.field.startsWith('reply:'), draftKey = x => x.dataset.field.startsWith('post:') ? x.dataset.field : isReply(x) ? keyOf(x.dataset.id) : setKey(x.dataset.field)
 
   /* Drawing */
@@ -55,7 +55,7 @@ export const postsPanel = ({ s, ask, draw: redraw }) => {
     }
     fill()
     if (had === document.activeElement || !on) return
-    const same = name ? field(name) : on.post && [...root.querySelectorAll('[data-post]')].find(x => ['post', 'id', 'key', 'repo', 'word'].every(k => x.dataset[k] === on[k]))
+    const same = name ? field(name) : on.post && [...root.querySelectorAll('[data-post]')].find(x => ['post', 'id', 'key', 'repo', 'word', 'bot'].every(k => x.dataset[k] === on[k]))
     ;(same || root).focus({ preventScroll: true })
     if (same && name) same.setSelectionRange(...at)
   }
@@ -237,8 +237,11 @@ export const postsPanel = ({ s, ask, draw: redraw }) => {
     else if (act === 'copy') copy(id, t)
     else if (act === 'allow') void allow(id, t.dataset.word)
     else if (act === 'retry') void tell('', 'post.again', {})
-    else if (['sent', 'drop', 'back', 'again'].includes(act)) void tell(id, `post.${act}`, { id })
+    else if (['sent', 'drop', 'back', 'again', 'leave', 'take'].includes(act)) void tell(id, `post.${act}`, { id })
     else if (act === 'on') void tell('', 'post.set', { on: board.posts.on === false })
+    else if (act === 'anew') void tell('', 'post.anew', {})
+    else if (act === 'leaving') { folds()['post-set'] = true; redraw(); root.querySelector('#p-leave')?.scrollIntoView({ block: 'start' }) }
+    else if (act === 'bot') void tell('set', 'post.set', { bot: t.dataset.bot, write: t.getAttribute('aria-checked') !== 'true' })
     else if (act === 'watch') void tell('set', 'post.set', { repo: t.dataset.repo, watch: t.getAttribute('aria-checked') !== 'true' })
     else if (act === 'put') void put(key)
     else if (act === 'unput') { delete drafts()[setKey(key)]; redraw() }

@@ -4,6 +4,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { EMPTY, readRules } from './rules.mjs'
 
 const QUICK = 1e4    // a write takes milliseconds; a lock this old was left by a crash
 const BEAT = 1e4, DEAD = 45e3 // whoever writes a post touches its lock every 10 s
@@ -39,10 +40,34 @@ export const postStore = dir => {
   const memo = {
     /** `since`: nothing older than the first run is ever written about. */
     get: () => { const m = load(at('memory.json')); return m && m.state !== 'lost' ? m : {} },
-    set: patch => locked(() => { const m = { ...memo.get() }; Object.assign(m, typeof patch === 'function' ? patch(m) : patch); put(at('memory.json'), m); return m })
+    /** There, and not to be read: then it is left as it is, for its list of private words went with it. */
+    lost: () => { try { return load(at('memory.json'))?.state === 'lost' } catch { return 'disk' } },
+    set: patch => locked(() => { if (memo.lost()) throw new Error('memory.json cannot be read'); const m = { ...memo.get() }; Object.assign(m, typeof patch === 'function' ? patch(m) : patch); put(at('memory.json'), m); return m })
+  }
+  /** What is never written about. None was ever made: nothing is left out. One that was there and is gone, or cannot be read, is `bad`. */
+  const rules = {
+    get: () => {
+      let s
+      if (memo.lost()) return { bad: 'broken', file: at('memory.json'), detail: memo.lost() === 'disk' ? 'this computer did not let it be read' : 'it is not complete JSON' }
+      try { s = text(at('rules.json')) } catch (e) { return { bad: 'broken', file: at('rules.json'), detail: `this computer did not let it be read (${e.code ?? 'no reason given'})` } }
+      if (s === null) return memo.get().ruled ? { bad: 'gone', file: at('rules.json'), detail: 'the file is no longer there' } : { rules: EMPTY, id: '' }
+      const r = readRules(s)
+      return r.bad ? { ...r, file: at('rules.json') } : { ...r, kept: true }
+    },
+    /** Remembered beside it that there is one, before it is written: from then on its absence is noticed. */
+    known: () => { if (!memo.get().ruled) memo.set({ ruled: true }) },
+    /** `fn` gets the list and gives it back changed. False when the one that is there cannot be read: it is never written over. */
+    set: fn => { if (rules.get().bad) return false; rules.known(); return locked(() => { const s = text(at('rules.json')), was = s === null ? { rules: EMPTY } : readRules(s); if (was.bad) return false; const is = JSON.stringify(fn(was.rules)); if (readRules(is).bad) return false; put(at('rules.json'), JSON.parse(is)); return true }) },
+    /** An empty list and a switch that is off. What could not be read is put aside and not deleted. */
+    anew: () => {
+      const aside = f => { try { fs.renameSync(at(f), at(`${f}.unread-${Date.now()}`)) } catch (e) { if (e.code !== 'ENOENT') throw e } }
+      const r = rules.get(); if (!r.bad) return
+      if (memo.lost()) locked(() => aside('memory.json')); if (r.file === at('rules.json')) locked(() => aside('rules.json'))
+      memo.set(m => ({ ruled: true, settings: { ...m.settings, on: false } })); locked(() => { if (text(at('rules.json')) === null) put(at('rules.json'), EMPTY) })
+    }
   }
   return {
-    dir, memo,
+    dir, memo, rules,
     get: id => load(fileOf(id)),
     /** True for the one caller that made it. */
     add: thing => {

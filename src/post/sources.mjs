@@ -35,7 +35,7 @@ export const cardNews = async (o, was, now) => {
       if (was.cardsAt && r.items.length && r.items.at(-1).updatedAt < was.cardsAt - SLACK) break
     } while (cursor)
   }
-  return { news, stages }
+  return { news, stages, bots: bots.map(b => ({ id: b.id, name: b.name ?? b.id })) }
 }
 
 const FAKE = /\b(?:demo|sample|seeded|dummy|fake|mock|example|made[- ]up|fictional|invented)\b|\u793a\u7bc4|\u793a\u8303|\u5047\u8cc7\u6599|\u5047\u6570\u636e|\u865b\u69cb|\u865a\u6784|\u7bc4\u4f8b|\u8303\u4f8b/i, SHOWS = /\b(?:data|people|persons?|names?|numbers?|faces?|accounts?|pictures?|screenshots?|images?)\b|\u8cc7\u6599|\u6570\u636e|\u4eba|\u540d|\u6578\u5b57|\u6570\u5b57|\u5716|\u56fe|\u756b\u9762|\u753b\u9762/i

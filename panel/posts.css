@@ -85,3 +85,6 @@ textarea.p-text{display:block;width:100%;min-height:150px;margin:0;padding:12px 
 .p-reply{display:grid;justify-items:start;gap:4px;padding-left:12px;border-left:2px solid var(--p-line);font-size:var(--s)}.p-reply b{font-weight:var(--b)}.p-reply .pb,.p-file{border-color:var(--p-line)}
 .p-steps .pb{border-color:var(--p-line)}
 .p-file{position:relative;display:inline-block;cursor:pointer;overflow:hidden}.p-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.p-file:focus-within{outline:2px solid var(--ring,currentColor);outline-offset:2px}
+/* One of the queue, or one that is left out: a line with its one button at hand, and what it waits for or why it is not written below it. */
+.p-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}.p-line .pi-go{flex:1;min-width:0;width:auto;grid-template-columns:minmax(0,1fr) auto}.p-line .pi-go>.pi-what:first-child{grid-column:1}.p-line .pi-go>small{grid-column:1/-1;white-space:normal}.p-line:hover .pi-what{color:var(--p-mut)}.p-line>.pb{flex:none;border-color:var(--p-line)}.p-line>.p-no{flex-basis:100%;padding-bottom:10px}
+#posts h3{font-weight:var(--b)}#p-leave{scroll-margin-top:60px;padding-top:14px;border-top:1px solid var(--p-line)}#posts .p-top>:is(.p-turn,.p-note)+.p-m{margin-top:10px}#posts .p-note .p-m{margin-top:6px}.p-note .pb:not(.text){border-color:var(--p-line)}
