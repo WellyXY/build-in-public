@@ -334,9 +334,10 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
       if (a?.private !== false) { fs.rmSync(folder, { recursive: true, force: true }); return none('held') }
       issues = [...a.same === true && Array.isArray(a.off) && !a.off.length ? [] : [...(Array.isArray(a.off) ? a.off : []).filter(x => typeof x?.what === 'string'), ...a.same === true && Array.isArray(a.off) ? [] : [{ at: null, what: a.same === true ? 'Nobody looked whether each scene is about the same change' : `Somebody who saw only the film took it for: ${String(seen?.new ?? 'nothing')}`.slice(0, 160) }]].map(x => ({ at: x.at, what: x.what, fix: 'Scenes and words about the very change the POST tells', off: true, hard: true }))]
       issues = issuesOf({ ...a, must: [...issues, ...Array.isArray(a.must) ? a.must.map(m => ({ ...m, off: false, hard: false })) : []] }, besides(shown.scenes)); if (a.ok !== true && !issues.length) issues = [{ at: null, what: 'The last look at it gave no clear answer', fix: '' }]
-      // Words cut off, or a film about something else, are never handed over.
-      if (issues.some(x => x.hard) && (!full || backs >= BACKS)) { fs.rmSync(file, { force: true }); return image('weak', { issues: issues.slice(0, ISSUES) }) }
-      if (!issues.length || !full || backs >= BACKS) break
+      // Words cut off, or a film about something else, are never handed over. A small post gets one correction for that, and none for anything else.
+      const hard = issues.some(x => x.hard)
+      if (hard && backs >= (full ? BACKS : 1)) { fs.rmSync(file, { force: true }); return image('weak', { issues: issues.slice(0, ISSUES) }) }
+      if (!issues.length || !full && !hard || backs >= BACKS) break
       // One scene less is another film: it is made and looked at anew, for private things too.
       if (issues.every(x => x.twin)) {
         const at = cues(shown.need).at

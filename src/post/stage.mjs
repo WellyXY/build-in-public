@@ -35,7 +35,7 @@ export const seenBy = (box, p, say = 'x', r = placeOf({ say, box }, p)) => {
   return [(c.x - w / 2) / p.width, (c.y - h / 2) / p.height, w / p.width, h / p.height]
 }
 /** How long a scene has to be, in seconds. */
-export const needOf = s => s.type === 'words' ? Math.min(3.2, .7 + (readFor(s.say) - 1) * .55) : s.type === 'pair' ? 5 : s.type === 'end' ? (s.pic === undefined ? 3 : 3.8) : Math.max(readFor(s.say) + 1.1, 1.3 + (s.tight ? 1.8 : s.box ? 1.2 : .7) + (s.lift?.length ?? 0) * .9 + (s.press ? 1.1 : 0))
+export const needOf = s => s.type === 'words' ? Math.min(3.2, .7 + (readFor(s.say) - 1) * .55) : s.type === 'pair' ? 5 : s.type === 'end' ? (s.pic === undefined ? 3 : 3.8) : Math.max(readFor(s.say) + 1.1, 1.3 + (s.box ? 1.2 : .7) + (s.lift?.length ?? 0) * .9 + (s.press ? 1.1 : 0))
 
 /** `pics`: [{ src, width, height }]. `scenes`: { type: 'words', say, strong }, { type: 'show', pic, box, lift, press, say, strong, tight },
  *  `tight`: nothing around the box is seen once the camera is there.
@@ -79,7 +79,7 @@ ${plan.map((s, i) => s.type === 'show' ? `<div class="shade" data-i="${i}"></div
 ${plan.at(-1).type === 'end' ? (x => `<div class="shade" id="under"></div><div class="win" id="last">${x.pic === undefined ? '' : `<img src="${pics[x.pic].src}" width="${pics[x.pic].width}" height="${pics[x.pic].height}">`}</div><div class="end${x.beside ? ' by' : ''}" id="name">${e(x.name)}</div><div class="end${x.beside ? ' by' : ''}" id="what">${e(x.what)}</div><div class="end${x.beside ? ' by' : ''}" id="link">${e(x.link)}</div><div class="end${x.beside ? ' by' : ''}" id="early">${e(x.early)}</div><div class="end" id="foot">${e(x.foot)}</div><div class="end" id="credit"></div>`)(plan.at(-1)) : ''}
 <div id="tap"></div><svg id="cur" viewBox="0 0 32 32"><path d="M7 3.5v21.2l5.2-4.9 3.3 7.7 3.9-1.7-3.3-7.5h7.3z" fill="#111" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/></svg>
 <script>
-const P=${JSON.stringify(plan).replace(/</g, '\\u003c')},SIZE=${JSON.stringify(pics.map(p => [p.width, p.height]))},ST=${JSON.stringify({ dark: st.dark, bg: st.bg, back: st.back, enter: st.enter })},VW=${W},VH=${H}
+const P=${JSON.stringify(plan).replace(/</g, '\\u003c')},SIZE=${JSON.stringify(pics.map(p => [p.width, p.height]))},ST=${JSON.stringify({ dark: st.dark, bg: st.bg, back: st.back, enter: st.enter })},VW=${W},VH=${H},SLOW=.02,NEAR=.84
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],by=(s,i)=>$(s+'[data-i="'+i+'"]')
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,k)=>a+(b-a)*k,out=x=>1-Math.pow(1-x,4),io=x=>x<.5?8*x*x*x*x:1-Math.pow(-2*x+2,4)/2,soft=x=>x*x*(3-2*x),seg=(t,a,d,f=out)=>f(clamp((t-a)/d))
 const spring=x=>x<=0?0:1-Math.exp(-7.2*x)*(Math.cos(9.4*x)+.76*Math.sin(9.4*x))
@@ -111,12 +111,12 @@ const trim=(s,p)=>{if(!p||!s.box)return;const W=p.c.width,H=p.c.height,d=p.g.get
  for(let round=0;round<2;round++)for(const k of[1,3,0,2]){const all=k%2?H:W,dir=k<2?1:-1,out=e[k];if(k<2?out<=1:out>=all-1)continue;const size=k%2?b[3]-b[1]:b[2]-b[0],lim=up.map(u=>u[k]);let inn=b[k]+dir*size*(k===3?.25:.07);if(lim.length)inn=k<2?Math.min(inn,...lim):Math.max(inn,...lim);const room=s.tight?size*.05:Math.min(28,size*.06),far=Math.max(room,dir*(inn-out))
   let best=null;for(let i=0;i<=2*far;i++){const o=i%2?-(i+1)/2:i/2,v=out+dir*o;if(o<-room||(k<2?v>inn:v<inn)&&o>0||v<0||v>all)continue;let n=0;for(const o of k?[0,4,8,12]:[-8,-4,0,4,8,12])n+=crossed(k,Math.min(all-1,Math.max(0,v-dir*o)))*(o?1:6);if(!best||n<best.n)best={n,v};if(!n)break}if(best)e[k]=best.v
   if(k===3){const y0=Math.max(0,e[1]),l=lines(y0,Math.min(H-1,e[3])),last=l.pop();if(l.length>1&&half(last,l)){const low=Math.max(y0,b[1]+size*.45,...lim);let v=last.y-1;for(let q=v;q>=low;q--)if([0,3,6].every(o=>crossed(3,Math.min(last.y-1,q+o))<3)){v=q;break}if(v>=low)e[3]=v}}}
- {const l=lines(0,H-1);s.half=l.length>2&&l.some(x=>half(x,l))}
  const w=e[2]-e[0],h=e[3]-e[1];if(w<40||h<30)return;s.to={z:Math.max(Math.min(c.z,s.r[2]/w,s.r[3]/h),Math.min(s.r[2]*.97/w,s.r[3]*.95/h,${UP})),w,h,x:e[0]+w/2,y:e[1]+h/2}}
 P.forEach((s,i)=>{if(s.to&&s.box)trim(s,pxOf(s.type==='end'?$('#last img'):wins[i].firstChild))})
-// The same picture a second time: the user has seen all of it, so the scene opens where it is going. A camera on its way over the picture would cut words.
-// So does one whose own screen shows only the tops of a row somewhere: seen whole, it would have a cut word in it.
-P.forEach((s,i)=>{if(s.type==='show'&&s.box&&(s.half||i&&P[i-1].type==='show'&&P[i-1].pic===s.pic))s.from={...s.to,z:s.to.z*.97}})
+// What is seen of a picture never changes while its scene is on. A camera that goes from the whole picture to a part has edges that run over the words in
+// between, whatever part it goes to, and no other plan can mend that. So it comes nearer with the same part in view: the window grows, its edges stay in
+// the empty space they were moved to. The slow growth after that has its room kept free, or it would push the first and last lines out.
+P.forEach(s=>{const c=s.to;if(!c)return;const most=Math.min(s.r[2]/c.w,s.r[3]/c.h);if(c.z<=most*1.001)c.z=Math.min(c.z,most/(1+SLOW));if(s.from)s.from=s.box?{...c,z:c.z*NEAR}:{...c}})
 const lifts=[]
 P.forEach((s,i)=>{if(s.type!=='show')return;const im=wins[i].firstChild,p=pxOf(im);s.up=[];if(!p)return;if(p.dim===undefined){const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.drawImage(p.c,0,0,8,8);const d=g.getImageData(0,0,8,8).data;let n=0;for(let i=0;i<256;i+=4)n+=d[i]+d[i+1]+d[i+2];p.dim=n/192<110}if(p.dim){wins[i].lastChild.style.background='#06070a';im.style.filter=LIGHT}s.veil=p.dim?.4:.45;for(const b of s.lift??[]){const q=snap(p,b);if(!q)continue;const c=document.createElement('canvas');c.className='lift';c.width=q[2];c.height=q[3];const g=c.getContext('2d');if(p.dim)g.filter=LIGHT;g.drawImage(p.c,q[0],q[1],q[2],q[3],0,0,q[2],q[3]);$('#lifts').append(c);s.up.push({q,c})}})
 // Every heading is made to fit its place before anything is shown; one that cannot be is a fault.
@@ -130,7 +130,7 @@ window.cut=(t,credit='')=>{T=t.at;Z=t.end;if($('#credit'))$('#credit').textConte
 const endOf=i=>i+1<P.length?T[i+1]:Z
 const press=i=>P[i].press&&P[i+1]?.type==='show'?endOf(i)-.34:null
 // When each part comes up: after the camera has come to rest, one after the other, evenly over what is left.
-const liftAt=(i,k)=>{const s=P[i],a=T[i]+(s.tight?2:s.box&&s.to.z>s.from.z*1.1?1.45:.95),z=(press(i)??endOf(i))-(s.press?1:.5);return a+k*Math.min(1.3,(z-a)/s.up.length)}
+const liftAt=(i,k)=>{const s=P[i],a=T[i]+(s.box?1.45:.95),z=(press(i)??endOf(i))-(s.press?1:.5);return a+k*Math.min(1.3,(z-a)/s.up.length)}
 window.faults=()=>[...says.flatMap((w,i)=>w&&big(w)?['words cut off in scene '+(i+1)]:[]),...$$('.end').filter(x=>x.scrollWidth>x.clientWidth).map(()=>'words cut off in the last scene'),...$$('img').flatMap(p=>!p.complete||!p.naturalWidth?['the picture of scene '+(1+Number(p.closest('[data-i]')?.dataset.i??P.length-1))+' is missing']:[]),...T.some((t,i)=>endOf(i)-t<.6)?['a scene has no time']:[]]
 /** A moment of each scene at which all of it stands. */
 window.rests=()=>P.map((s,i)=>1000*(s.type==='show'&&s.up?.length?Math.min(endOf(i)-.55,liftAt(i,0)+.6):mix(T[i],endOf(i),s.type==='pair'?.8:.66)))
@@ -144,8 +144,7 @@ const ground=t=>{B.globalAlpha=1;B.fillStyle=ST.bg;B.fillRect(0,0,480,270);const
  if(ST.back==='discs')$$('.disc').forEach((d,i)=>{const r=i?900:1180;Object.assign(d.style,{width:r+'px',height:r+'px',left:(i?-260+30*Math.sin(t*.2):1050-24*t*.5)+'px',top:(i?520:-520+20*Math.sin(t*.16))+'px',background:tint(i?30:0,i?58:52,i?84:82,.55)})})}
 const lerp=(a,b,k)=>{const z=a.z*Math.pow(b.z/a.z,k),q=Math.abs(b.z-a.z)<1e-6?k:(1/a.z-1/z)/(1/a.z-1/b.z);return{z,w:mix(a.w,b.w,q),h:mix(a.h,b.h,q),x:mix(a.x,b.x,q),y:mix(a.y,b.y,q)}}
 // Where the camera of a scene is, and the place the picture stands in.
-// A list is seen whole before its first rows are.
-const cam=(i,t)=>{const s=P[i],go=s.tight?.95:.5,k=s.box?seg(t,T[i]+go,1,io):0,c=lerp(s.from,s.box?s.to:s.from,k),slow=1+.018*clamp((t-T[i])/(endOf(i)-T[i]));return{...c,z:c.z*slow,r:s.r}}
+const cam=(i,t)=>{const s=P[i],k=s.box?seg(t,T[i]+.2,1.1,io):0,c=lerp(s.from,s.to,k),slow=1+SLOW*clamp((t-T[i])/(endOf(i)-T[i]));return{...c,z:c.z*slow,r:s.r}}
 const mapAt=(i,t)=>stand(cam(i,t),SIZE[P[i].pic]),stand=(c,[pw,ph])=>{const ww=Math.min(c.r[2],c.w*c.z),wh=Math.min(c.r[3],c.h*c.z),hx=ww/2/c.z,hy=wh/2/c.z,x=Math.min(pw-hx,Math.max(hx,c.x)),y=Math.min(ph-hy,Math.max(hy,c.y)),cx=c.r[0]+c.r[2]/2,cy=c.r[1]+c.r[3]/2;return{z:c.z,ww,wh,left:cx-ww/2,top:cy-wh/2,ox:-(x-hx)*c.z,oy:-(y-hy)*c.z}}
 // A line of words is lit where it stands: made larger it would lie over the words beside it.
 window.at=ms=>{const t=ms/1000,i=Math.max(0,T.findLastIndex(x=>t>=x));ground(t);$('#cur').style.visibility=$('#tap').style.visibility='hidden'
@@ -161,7 +160,7 @@ window.at=ms=>{const t=ms/1000,i=Math.max(0,T.findLastIndex(x=>t>=x));ground(t);
    const c=press(n);if(c&&t>c-1.05){const[x,y,bw,bh]=s.press,[pw,ph]=SIZE[s.pic],tx=m.left+m.ox+(x+bw*.6)*pw*m.z,ty=m.top+m.oy+(y+bh*.62)*ph*m.z,q=seg(t,c-1.05,.85,io),dn=Math.max(0,1-Math.abs(t-c)/.11),cur=$('#cur');see(cur,seg(t,c-1.05,.2));cur.style.transform='translate('+(mix(VW-260,tx,q)-14)+'px,'+(mix(VH+40,ty,q)-7)+'px) scale('+(1-.16*dn)+')';const r=(t-c)/.34;if(r>0&&r<1){see($('#tap'),(1-r)*.5);$('#tap').style.transform='translate('+(tx-60)+'px,'+(ty-60)+'px) scale('+(.25+out(r)*.85)+')'}}}
   if(s.type==='pair')$$('.half[data-i="'+n+'"]').forEach((x,q)=>{if(!on){x.style.visibility='hidden';return}const v=enter(seg(t,a+(q?1.65:.05),.8),90);see(x,v.o*(1-gone)*(q?1:mix(1,.62,seg(t,a+1.8,.6,soft))));x.style.filter=v.f+gone*16>.2?'blur('+(v.f+gone*16)+'px)':'none';x.style.transform='translate('+v.x+'px,'+(v.y-gone*26)+'px) scale('+v.z+')'})
   if(s.type==='end'){['#name','#what','#link','#early','#foot','#credit'].forEach((id,q)=>{const x=$(id),v=enter(on?seg(t,a+.02+q*.1,.5):0,44);see(x,on?v.o:0);x.style.filter=v.f>.2?'blur('+v.f.toFixed(1)+'px)':'none';x.style.transform='translate('+v.x+'px,'+v.y+'px)'})
-   const w=$('#last'),u=$('#under');if(s.pic!==undefined&&on){const v=enter(seg(t,a,.55),90),m=stand({...s.to,z:s.to.z*(1+.02*clamp((t-a)/(z-a))),r:s.r},SIZE[s.pic]);for(const x of[w,u]){see(x,v.o);Object.assign(x.style,{width:m.ww.toFixed(2)+'px',height:m.wh.toFixed(2)+'px',transform:'translate('+(m.left+v.x).toFixed(2)+'px,'+(m.top+v.y).toFixed(2)+'px) scale('+v.z.toFixed(4)+')',filter:v.f>.2?'blur('+v.f.toFixed(1)+'px)':'none'})}w.firstChild.style.transform='translate('+m.ox.toFixed(2)+'px,'+m.oy.toFixed(2)+'px) scale('+m.z.toFixed(5)+')';if(pxOf(w.firstChild)?.dim)w.firstChild.style.filter=LIGHT}else w.style.visibility=u.style.visibility='hidden'}
+   const w=$('#last'),u=$('#under');if(s.pic!==undefined&&on){const v=enter(seg(t,a,.55),90),m=stand({...s.to,z:s.to.z*(1+SLOW*clamp((t-a)/(z-a))),r:s.r},SIZE[s.pic]);for(const x of[w,u]){see(x,v.o);Object.assign(x.style,{width:m.ww.toFixed(2)+'px',height:m.wh.toFixed(2)+'px',transform:'translate('+(m.left+v.x).toFixed(2)+'px,'+(m.top+v.y).toFixed(2)+'px) scale('+v.z.toFixed(4)+')',filter:v.f>.2?'blur('+v.f.toFixed(1)+'px)':'none'})}w.firstChild.style.transform='translate('+m.ox.toFixed(2)+'px,'+m.oy.toFixed(2)+'px) scale('+m.z.toFixed(5)+')';if(pxOf(w.firstChild)?.dim)w.firstChild.style.filter=LIGHT}else w.style.visibility=u.style.visibility='hidden'}
  })
  return 1}
 </script>`

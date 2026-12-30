@@ -88,10 +88,14 @@ const marked = (text, blocked = []) => {
   return out + e(text.slice(at))
 }
 
+/** A film was wanted and there is none: a picture at most stands in for it. */
+const noFilm = m => !!m && !m.own && !m.again && m.why !== 'off' && (m.state === 'none' || m.state === 'ready' && m.kind === 'picture')
 /** On the board's line: is a film still coming, or there already, and where the user gets it. '' when there is nothing to fetch. */
 const filmLine = t => {
   const m = t.media, what = m?.kind === 'picture' ? 'Picture' : 'Video'
-  if (!m || !['ready', 'opened'].includes(t.state) || !['waiting', 'making', 'ready'].includes(m.state)) return ''
+  if (!m || !['ready', 'opened'].includes(t.state) || m.why === 'off') return ''
+  if (noFilm(m)) return `${m.why === 'older' ? 'No video yet' : 'The video was not made'}${m.state === 'ready' ? ', there is only a picture' : ''}. Press View to see why`
+  if (!['waiting', 'making', 'ready'].includes(m.state)) return ''
   return m.state === 'ready' ? `${what} ready. Press View to get it` : m.state === 'making' ? 'Video still being made. Get it here under View' : m.why === 'today' || m.why === 'tries' ? 'Video comes tomorrow, here under View' : ['paused', 'engine', 'hours'].includes(m.why) ? 'Video on hold. It will be here under View' : 'Video comes next, here under View'
 }
 
@@ -120,7 +124,7 @@ const kept = (id, s) => { const d = draftOf(s, id); return `<div class="p-kept">
 const box = (t, limit) => `<textarea class="p-text" data-field="${e(keyOf(t.id))}" data-id="${e(t.id)}" aria-label="Post" rows="6"></textarea><p class="p-count" aria-live="polite"></p><label class="p-m" for="pr-${e(t.id)}">First reply under your post, such as who made the music. Leave it empty if there is none.</label><textarea class="p-text" id="pr-${e(t.id)}" data-field="reply:${e(t.id)}" data-id="${e(t.id)}" rows="2"></textarea><p class="p-no" role="alert"></p>${row(btn('save', 'Save', t.id, 'main') + btn('forget', 'Cancel', t.id))}`
 // X's link takes words only, so the user has to add the file themselves: that is said where the button to X is, not after the user has gone there.
 const NO_FILM = { older: 'No video yet: this draft was written before drafts came with one.', other: 'No video for these words: the earlier one was made for other words, so it is not shown.', invented: 'No video: the only pictures found show made-up data. If they show the real product, say on that page or in the task that it is example data.', broke: 'No video: a part of it did not come out, so it was stopped. Nothing old or half done was used in its place.', grey: 'No picture: so much of it had to be covered that nothing useful was left.', no_picture: 'No picture: no public screenshot of this was found.', none_fit: 'No picture: none of the public screenshots shows this change.', stopped: 'No picture: making the video was interrupted too many times. The words are not affected.', held: 'No picture: the screenshots may show something private or another company’s logo, so none was used.', failed: "No picture: it didn't work in 2 tries. The words are not affected.", off: 'No picture: videos are turned off in Settings.' }
-const ONLY = { weak: 'A picture and no video: the video was not good enough after 2 corrections.', no_name: 'A picture and no video: the post does not name the product.', grey: 'A picture and no video: too much of the others had to be covered.', no_browser: 'A picture and no video: this computer has no Chrome Headless Shell.', no_ffmpeg: 'A picture and no video: this computer has no ffmpeg.', no_scenes: 'A picture and no video: there was too little to show.', film_failed: "A picture: the video didn't work." }
+const ONLY = { weak: 'A picture and no video: the video was corrected and still did not pass the last check.', no_name: 'A picture and no video: the post does not name the product.', grey: 'A picture and no video: too much of the others had to be covered.', no_browser: 'A picture and no video: this computer has no Chrome Headless Shell.', no_ffmpeg: 'A picture and no video: this computer has no ffmpeg.', no_scenes: 'A picture and no video: there was too little to show.', film_failed: "A picture: the video didn't work." }
 const STEP = { pictures: 'Looking for real pictures', reference: 'Measuring the example film', plan: 'Planning the scenes', check: 'Checking the pictures for anything private', keys: 'Checking five still pictures first', film: 'Making the first version', critic: 'Somebody who has not read the post is watching it' }
 const MOOD = { bright: 'Bright', cinematic: 'Cinematic', relaxed: 'Relaxed' }
 /** What the user should know about how it was made: only what this panel knows how to say. */
@@ -135,7 +139,7 @@ const NOTE = {
   ref_closed: () => 'Your example film could not be opened. Attach the file itself to the task, with “reference” in its name.'
 }
 const told = m => [m.people ? `It shows ${m.people === 1 ? 'the public account of 1 real person' : `public accounts of ${Number(m.people)} real people`}.` : '', ...(m.notes ?? []).map(n => known(NOTE, n?.what)?.(n) ?? '')].filter(Boolean).map(x => `<p class="p-m">${e(x)}</p>`).join('')
-const issues = m => m.issues?.length ? `<div class="p-iss"><b>Still wrong with it</b><ul>${m.issues.map(x => `<li>${e(x.what)}</li>`).join('')}</ul></div>` : ''
+const issues = m => m.issues?.length ? `<div class="p-iss"><b>${noFilm(m) ? 'What was wrong with the video' : 'Still wrong with it'}</b><ul>${m.issues.map(x => `<li>${e(x.what)}</li>`).join('')}</ul></div>` : ''
 /** Which film of a post is on: its kind of music is part of the name, and so is when it was made, so one never stands in for another. */
 export const trackOf = (t, s) => { const l = t.media?.tracks ?? [], at = s.heard?.[t.id]; return (l.find(x => x.id === at) ?? l.find(x => x.id === t.media.pick) ?? l[0])?.id ?? null }
 export const clipOf = (t, track) => `${t.id} ${t.media.at} ${track ?? ''}`
@@ -168,12 +172,14 @@ const media = (t, s) => {
   if (m?.state === 'ready' && t.state === 'sent') return `<div class="p-film">${m.kind === 'video' ? player(t, s) : s.covers?.[t.id] ? `<img src="${e(s.covers[t.id])}" alt="The picture of this post">` : ''}</div>`
   if (!m || !['ready', 'opened'].includes(t.state)) return ''
   if (m.state === 'waiting' || m.state === 'making') return `${m.old ? '<p class="p-m">You changed the words, so the earlier video no longer fits and is not shown.</p>' : ''}${progress(m, gone)}`
-  if (m.state !== 'ready') return `<p class="p-m">${e(lost(m))}</p>${issues(m)}${told(m)}${more(t, m.why === 'older' ? 'Make a video' : 'Try the video again')}${row(yours(t, s))}`
+  // Said first, above the picture, with the way to try again right there: a picture alone would look as if nothing else had been wanted.
+  const none = noFilm(m) && m.why !== 'older' ? `<div class="p-nov" role="status"><b>The video was not made</b><p class="p-m">${e(lost(m))}</p>${issues(m)}${more(t, 'Try the video again')}</div>` : ''
+  if (m.state !== 'ready') return none ? `${none}${told(m)}${row(yours(t, s))}` : `<p class="p-m">${e(lost(m))}</p>${issues(m)}${told(m)}${more(t, m.why === 'older' ? 'Make a video' : 'Try the video again')}${row(yours(t, s))}`
   const film = m.kind === 'video', what = film ? 'video' : 'picture', cover = s.covers?.[t.id], music = film && m.tracks?.length ? m.tracks : null, mine = music?.find(x => x.id === m.pick), now = trackOf(t, s), it = music?.find(x => x.id === now)
   const pick = music ? `<div class="p-music"><b>Pick the music</b><p class="p-m">AI can't hear. Listen to each one yourself.</p><div class="p-moods" role="group" aria-label="Music">${music.map(x => `<button data-post="hear" data-id="${e(t.id)}" data-track="${e(x.id)}" aria-pressed="${x.id === now}">${known(MOOD, x.mood) ?? 'Music'}${x.id === m.pick ? ' ✓' : ''}</button>`).join('')}</div><p class="p-m">${e(it.title)} by ${e(it.by)}, ${e(it.license)}</p><div class="p-do">${it.id === m.pick ? '<em>You picked this one</em>' : btn('pick', 'Use this music', t.id, 'main', ` data-track="${e(it.id)}"`)}</div></div>` : ''
   const how = steps(t, s)
   const again = m.again ? progress({ ...m.again, has: true }, gone) : m.redo ? `<p class="p-m">The new try did not work, so the earlier video stays. ${e(lost(m.redo))}</p>` : ''
-  return `<div class="p-film">${film ? player(t, s) : cover ? `<img src="${e(cover)}" alt="The picture for this post">` : ''}${again}${issues(m)}${pick}${how}${known(ONLY, m.why) ? `<p class="p-m">${ONLY[m.why]}</p>` : ''}${told(m)}${m.own ? '<p class="p-m">This is your own video. Nobody checked it for private things.</p>' : ''}${more(t, film ? 'Make another video' : 'Try the video again')}${row(yours(t, s))}</div>`
+  return `<div class="p-film">${none}${film ? player(t, s) : cover ? `<img src="${e(cover)}" alt="The picture for this post">` : ''}${again}${none ? '' : issues(m)}${pick}${how}${!none && known(ONLY, m.why) ? `<p class="p-m">${ONLY[m.why]}</p>` : ''}${told(m)}${m.own ? '<p class="p-m">This is your own video. Nobody checked it for private things.</p>' : ''}${none ? '' : more(t, film ? 'Make another video' : 'Try the video again')}${row(yours(t, s))}</div>`
 }
 const body = (t, b, s) => {
   const edit = editing(t, s), p = b.posts, d = draftOf(s, t.id), says = why(t)
@@ -195,7 +201,7 @@ export const cardPost = (b, n, s) => {
 // `under`: the heading it stands below. What that says already is not said again.
 const entry = (t, b, s, now, under) => { const on = !!s.folds?.[keyOf(t.id)], says = t.state === 'pending' && waits(b) || (t.state === 'checking' && b.posts.rules?.open === false ? 'Saved. Checked when your hours begin' : word(t)), at = t.state === 'excluded' ? t.byYou ? btn('take', 'Undo', t.id) : '' : ['pending', 'writing'].includes(t.state) && b.posts.engine?.why !== 'rules' ? btn('leave', 'Don’t write this', t.id) : ''
   if (at || t.state === 'excluded') return `<article class="pi p-line ${e(t.state)}"><div class="pi-go"><span class="pi-what">${about(t, b)}</span><time>${when(t.at, now)}</time><small>${t.state === 'excluded' ? leftOut(t) : says}</small></div>${at}${oops(t, s)}</article>`
-  return `<article class="pi ${e(t.state)}${on ? ' on' : ''}"><button class="pi-go" data-post="toggle" data-id="${e(t.id)}" aria-expanded="${on}">${says === under ? '' : `<b>${says}</b>`}<span class="pi-what">${about(t, b)}</span><time>${when(t.sentAt ?? t.at, now)}</time></button>${on ? body(t, b, s) : ''}</article>` }
+  return `<article class="pi ${e(t.state)}${on ? ' on' : ''}"><button class="pi-go" data-post="toggle" data-id="${e(t.id)}" aria-expanded="${on}">${says === under ? '' : `<b>${says}</b>`}<span class="pi-what">${about(t, b)}</span><time>${when(t.sentAt ?? t.at, now)}</time>${!on && ['ready', 'opened'].includes(t.state) && noFilm(t.media) && t.media.why !== 'older' ? '<small>The video was not made</small>' : ''}</button>${on ? body(t, b, s) : ''}</article>` }
 
 /** Why one of the queue does not begin; '' when it may. */
 const waits = b => b.posts.on === false || b.posts.engine?.why === 'rules' ? HOLD : b.posts.engine?.why === 'hours' ? `Waits until ${e(b.posts.rules?.hours?.from ?? '')}` : ''

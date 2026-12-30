@@ -14,7 +14,7 @@ import { fetchOpen, gather, shownIn } from '../src/post/pictures.mjs'
 import { demoOf, releaseStory } from '../src/post/sources.mjs'
 import { accounts, finish, roomFor, saysPlugin } from '../src/post/tail.mjs'
 import { isOpen, weigh } from '../src/post/leak.mjs'
-import { postsPage } from '../panel/posts.mjs'
+import { postCards, postsPage } from '../panel/posts.mjs'
 import { tagged } from '../src/post/index.mjs'
 import { brain, H, item, setup, temp } from './post-fake.mjs'
 
@@ -207,7 +207,8 @@ test('words that are cut off, or a film that somebody who has not read the post 
     const m = await shoot({ critic: bad }); assert.deepEqual([m.kind, m.why, count(m), m.issues.length > 0, fs.readdirSync(m.dir).some(f => f.endsWith('.mp4'))], ['picture', 'weak', 3, true, false], String(bad))
     const once = await shoot({ critic: n => n === 1 ? bad() : {} }); assert.deepEqual([once.kind, count(once), once.issues], ['video', 2, []])
   }
-  const small = await shoot({ critic: cut, big: false }); assert.deepEqual([small.kind, small.why], ['picture', 'weak'])
+  // A small post gets one correction for that and not a second one; for anything else it gets none, as before.
+  for (const [critic, kind, n] of [[cut, 'picture', 2], [k => k === 1 ? cut() : {}, 'video', 2], [() => ({ ok: false, must: [{ at: 3, what: 'The words are too small', fix: 'x' }] }), 'video', 1]]) { const m = await shoot({ critic, big: false }); assert.deepEqual([m.kind, m.why, count(m)], [kind, kind === 'video' ? null : 'weak', n], String(critic)) }
   const blind = (await shoot()).asked.find(a => a.job === 'blind'); assert.ok(!blind.material.includes('place in a long list')) // it is not told what the post says
 })
 
@@ -253,6 +254,40 @@ test('no row is sliced at the edge of the last picture, even when the part the A
       assert.ok(opens <= 516, `the camera does not begin on the whole screen with the half row in it, ${at}: ${opens}`)
     }
   } finally { await page.close() }
+})
+
+test('from its beginning to its end a scene shows the same part of the picture, and no word of it is sliced, on a wide screen and on a tall one', { skip: !process.env.CHROME && 'needs CHROME' }, async () => {
+  const page = await openPage(process.env.CHROME, undefined, temp())
+  try {
+    for (const [what, W, H, cols] of [['wide', 1600, 1000, 4], ['tall', 700, 1700, 1]]) {
+      // Rows of words all over the screen: whatever way the camera takes over them, it would run through some.
+      const w = W / cols, words = Array.from({ length: cols * Math.floor(H / 100) }, (_, k) => [k % cols * w + 30, Math.floor(k / cols) * 100 + 36, 260, 28])
+      await page.show(`<!doctype html><body style="margin:0;background:#fff;font:600 24px/28px Arial">${words.map(([x, y], k) => `<div style="position:absolute;left:${x}px;top:${y}px;white-space:nowrap">Water the plants ${k + 10}</div>`).join('')}`, W, H)
+      const src = `data:image/png;base64,${(await page.shot('png')).toString('base64')}`, box = [(W - w + 15) / W, 215 / H, (w - 30) / W, 370 / H]
+      await page.show(stage({ pics: [{ src, width: W, height: H }], scenes: [{ type: 'words', say: 'One list', strong: 'list' }, { type: 'show', pic: 0, box, lift: [], press: null, say: 'One list', strong: 'list' }, { type: 'end', name: 'Tool', what: 'x', link: 'y', foot: '', pic: 0, box }] }).html, 1920, 1080)
+      await page.run('cut({at:[0,2,7],end:11})')
+      const seen = []
+      for (const [i, t] of [[1, 2.5], [1, 3.05], [1, 6.7], [2, 7.6], [2, 10.9]]) {
+        await page.run(`at(${t * 1000})`)
+        const [l, t0, r, b, L, T, R, B] = await page.run(`(()=>{const w=${i}===1?wins[1]:$('#last'),a=w.getBoundingClientRect(),p=w.firstChild.getBoundingClientRect(),z=p.width/${W};return [(a.left-p.left)/z,(a.top-p.top)/z,(a.right-p.left)/z,(a.bottom-p.top)/z,a.left,a.top,a.right,a.bottom]})()`), at = `${what}, ${t} s: ${[l, t0, r, b].map(Math.round)}`
+        assert.ok(L >= 0 && T >= 0 && R <= 1920 && B <= 1080, `all of the window is on the screen, ${at}`)
+        const inside = words.filter(([x, y, ww, h]) => x < r && x + ww > l && y < b && y + h > t0); assert.ok(inside.length >= 3, at)
+        for (const [x, y, ww, h] of inside) assert.ok(x >= l && x + ww <= r && y >= t0 && y + h <= b, `sliced at ${x},${y}, ${at}`)
+        if (i === 1) seen.push([l, t0, r, b])
+      }
+      for (const x of seen) x.forEach((v, k) => assert.ok(Math.abs(v - seen[0][k]) < 2, `${what}: ${seen.map(q => q.map(Math.round))}`))
+    }
+  } finally { await page.close() }
+})
+
+test('no video where one was wanted: the board, the list and the draft say so, with one way to try again that counts once; silent when there is one or none was wanted', async () => {
+  const NO = /video was not made/i, page = (media, folds = {}) => { const t = { id: 'a', kind: 'card', n: 1, state: 'ready', where: 'you', title: 't', post: 'x', link: 'https://x.com', at: 1, media: { name: 'p', issues: [], notes: [], tracks: [], can: true, ...media } }, b = { posts: { items: [t], limit: 280 } }; return [postCards(b, { folds }), postsPage(b, { folds }, 2).map(x => x.html).join(''), postsPage(b, { folds: { 'post:a': true } }, 2).map(x => x.html).join('')] }
+  for (const [what, media, says] of [['a picture stands in', { state: 'ready', kind: 'picture', why: 'weak' }, true], ['nothing at all', { state: 'none', why: 'broke' }, true],
+    ['a video', { state: 'ready', kind: 'video' }, false], ['a video of the user\'s own', { state: 'ready', kind: 'video', own: true }, false], ['videos are turned off', { state: 'none', why: 'off', can: false }, false], ['written before there were videos', { state: 'none', why: 'older' }, false]]) {
+    const all = page(media); for (const [k, html] of all.entries()) assert.equal(NO.test(html), says, `${what}, ${['board', 'list', 'draft'][k]}`)
+    if (says) assert.equal(all[2].split('data-post="remake"').length, 2, what)
+  }
+  const s = ready(1); await s.all(); s.store.update('card:1:done', x => ({ ...x, media: { state: 'none', why: 'broke' } })); const p = s.make(); assert.deepEqual([p.film({ id: 'card:1:done' }).ok, p.film({ id: 'card:1:done' }).ok], [true, false]); p.stop()
 })
 
 test('before and after are compared only when the page has both and both passed; the result is never told over the trouble', async () => {
