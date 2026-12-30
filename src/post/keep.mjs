@@ -58,12 +58,12 @@ export const postStore = dir => {
     known: () => { if (!memo.get().ruled) memo.set({ ruled: true }) },
     /** `fn` gets the list and gives it back changed. False when the one that is there cannot be read: it is never written over. */
     set: fn => { if (rules.get().bad) return false; rules.known(); return locked(() => { const s = text(at('rules.json')), was = s === null ? { rules: EMPTY } : readRules(s); if (was.bad) return false; const is = JSON.stringify(fn(was.rules)); if (readRules(is).bad) return false; put(at('rules.json'), JSON.parse(is)); return true }) },
-    /** An empty list and a switch that is off. What could not be read is put aside and not deleted. */
-    anew: () => {
+    /** A new list and a switch that is off. `cards`: the tasks that were held back until now, which stay so one by one. What could not be read is put aside and not deleted. */
+    anew: cards => {
       const aside = f => { try { fs.renameSync(at(f), at(`${f}.unread-${Date.now()}`)) } catch (e) { if (e.code !== 'ENOENT') throw e } }
       const r = rules.get(); if (!r.bad) return
       if (memo.lost()) locked(() => aside('memory.json')); if (r.file === at('rules.json')) locked(() => aside('rules.json'))
-      memo.set(m => ({ ruled: true, settings: { ...m.settings, on: false } })); locked(() => { if (text(at('rules.json')) === null) put(at('rules.json'), EMPTY) })
+      memo.set(m => ({ ruled: true, settings: { ...m.settings, on: false } })); locked(() => { if (text(at('rules.json')) === null) put(at('rules.json'), { ...EMPTY, cards }) })
     }
   }
   return {

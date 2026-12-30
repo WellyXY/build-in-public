@@ -75,7 +75,7 @@ export const known = (thing, rules, names = {}, more = []) => {
 const botIn = (names, bots) => bots.find(b => names.some(n => n && fold(n) === fold(b))) ?? null
 
 // Of what Orca tells about a task, these say who and where and not what it is about; bots have a rule of their own.
-const ASIDE = /^(?:chat|owner|assignee|actor|actsFor|madeBy|kind|state|status|agent|ref)$|(?:^|[a-z])[iI]ds?$|^uid$/
+const ASIDE = /^(?:chat|owner|assignee|actor|actsFor|madeBy|kind|state|status|agent)$|(?:^|[a-z])[iI]ds?$|^uid$/
 const texts = (x, out = []) => { if (typeof x === 'string') out.push(x); else if (Array.isArray(x)) for (const y of x) texts(y, out); else if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) if (!ASIDE.test(k)) texts(y, out); return out }
 const PAGES = 40 // of 50 events each
 /** Everything a task says, to its very first and last comment, not only what the AI would be shown of it. Throws when any of it cannot be read. */

@@ -85,7 +85,7 @@ Under **Settings → What is never written about** you can leave out:
 
 It is compared on this computer, by fixed rules and without AI: once before a task is queued, and again right before anything of it is sent. That also holds for drafts you already have, and when you press Write it again, Save or Make a video. What is left out is listed under **Left out** with the reason. Nothing of it is deleted, and it comes back when you change the list.
 
-If the list can't be read, or is gone, nothing at all is written and the page says why.
+If the list can't be read, or is gone, nothing at all is written and the page says why. **Start a new list** there keeps the tasks that were already left out, but not your words, bots and hours, and leaves the switch off.
 
 What it can't do: a word that stands only inside a picture isn't noticed, and what was sent to Claude before you left it out can't be taken back.
 

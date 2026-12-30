@@ -58,6 +58,9 @@ test('a list that cannot be read is not an empty one: nothing is asked and the p
     const s = setup(), i = item(s.w, 'b1', 7); if (spoil) list(s); await s.p.tick(); s.clock.t += 5 * MIN; end(s, i); spoil?.(s); await s.p.tick(); await later(s)
     assert.equal(s.ai.calls.length > 0, ok, what); assert.equal(s.p.list().engine.why, ok ? null : 'rules', what); assert.equal(!!s.p.list().rules.detail, !ok, what)
   }
+  // A new list instead of a broken one: what was held back before does not go out because of it, and the switch is off.
+  const s = setup(), i = item(s.w, 'b1', 7); list(s); await s.p.tick(); s.clock.t += 5 * MIN; end(s, i, { title: SECRET }); await s.p.tick(); list(s, 'broken')
+  const r = await s.p.anew(); assert.deepEqual([r.posts.on, r.posts.rules.cards], [false, [7]]); await s.p.set({ on: true }); await later(s); assert.deepEqual([one(s, 7).state, s.ai.calls.length], ['excluded', 0])
 })
 test('the same word however it is typed, and not another one that is only like it', () => {
   for (const [text, word, is] of [['for LARKSPUR now', 'larkspur', true], ['\uff2c\uff41\uff52\uff4b\uff53\uff50\uff55\uff52 \uff12', 'Larkspur 2', true], ['Lark\u200bspur', 'Larkspur', true], ['blue-fern_app', 'Blue Fern', true], ['Larkspire and a lark, a spur', 'Larkspur', false]]) assert.equal(wordIn(text, [word]) !== null, is, text)

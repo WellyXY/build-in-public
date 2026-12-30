@@ -509,8 +509,8 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     leave: ({ id } = {}) => { const t = typeof id === 'string' ? store.get(id) : null; if (!t) return no('unknown'); if (!store.rules.set(r => ({ ...r, cards: [...new Set([...r.cards, ruleKey(t)])] }))) return no('rules'); quick(); return answer({}) },
     /** Takes that back. A word or a bot on the list still holds. */
     take: async ({ id } = {}) => { const t = typeof id === 'string' ? store.get(id) : null; if (!t) return no('unknown'); if (!store.rules.set(r => ({ ...r, cards: r.cards.filter(c => c !== ruleKey(t)) }))) return no('rules'); const r = store.rules.get(); ruled(t.id, await ruleOf(t, r, wordsOf(t)), r.id); if (settings().on) plan(NEAR); return answer({}) },
-    /** When the list cannot be read: an empty one, and nothing is written before the user turns it on again. */
-    anew: () => { store.rules.anew(); cut(); return answer({}) },
+    /** When the list cannot be read: a new one without its words and bots, but with every task it held back until now, and nothing is written before the user turns it on again. */
+    anew: () => { store.rules.anew([...new Set(store.all().filter(t => t.state === 'excluded').map(ruleKey))]); cut(); quick(); return answer({}) },
     sent: move(['ready', 'opened'], () => ({ state: 'sent', sentAt: now() })),
     /** The music, picked by ear. What goes to X is another post and another film now: when the user had opened X already, the user is asked again. */
     pick: ({ id, track } = {}) => { const t = typeof id === 'string' ? store.get(id) : null, x = t && good(t)?.tracks?.find(x => x.id === track); return !x ? no('gone') : move(['ready', 'opened'], t => { const g = good(t), is = g && { ...g, pick: x.id, file: x.file }; return !g ? {} : { state: 'ready', media: g === t.media ? is : { ...t.media, had: is } } })({ id }) },
