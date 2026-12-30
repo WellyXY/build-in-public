@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- The music and the small sounds that came with the plugin are gone, because Orca's plugin directory takes no audio files. Videos are now silent.
+- New setting: name a music file of your own, and it plays under the videos made from then on.
+- One video is made for a post instead of three with different music. Drafts from 0.1.0 keep their videos and the music you picked.
+- The letters of the videos come as a WOFF2 file. They look the same.
+
 ## 0.1.0
 
 First public version.

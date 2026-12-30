@@ -22,7 +22,7 @@ There is nothing to build and there are no packages to install.
 
 - `src/worker.mjs` is where the plugin starts. The writing, the checks and the videos are in `src/post`.
 - `panel` is what you see.
-- `media` is the music, the sounds and the letters of the videos.
+- `media` is the letters of the videos.
 - `test` is the tests.
 
 ## Try it in Orca
@@ -48,7 +48,7 @@ orca plugin test .
 
 The tests take less than a minute and need nothing but Orca. They use made-up data and a made-up Orca, GitHub and Claude, so they need no account and cost nothing. They have been run on macOS only.
 
-Two of them look at real pictures and are skipped unless you name a Chrome Headless Shell. The [README](README.md#install) says how to install one:
+Three of them use a real browser and are skipped unless you name a Chrome Headless Shell. One of these also makes short videos and needs `ffmpeg`. The [README](README.md#install) says how to install one:
 
 ```sh
 CHROME=/path/to/chrome-headless-shell orca plugin test .
@@ -62,7 +62,7 @@ If you change how something works, add or update a test:
 - `test/post-worker.test.mjs`: the whole plugin, from a finished task to a post.
 - `test/install.test.mjs`: the switch, and which files the page can get.
 
-Use only made-up names, addresses and keys in tests. No test makes a video file, so if you change how videos are made, make one in Orca and watch it.
+Use only made-up names, addresses and keys in tests. The tests make only tiny videos of a few words, so if you change how videos are made, make a whole one in Orca and watch it.
 
 ## Open a pull request
 
@@ -70,4 +70,4 @@ Use only made-up names, addresses and keys in tests. No test makes a video file,
 2. On GitHub, open a pull request against `main`.
 3. Say what changed, why, and how you tried it. For a visible change, add a screenshot with made-up data.
 
-Keep each pull request to one change. Leave the version number as it is; it changes when a new version is released. New music needs a license that lets anyone share it and use it commercially, see [media/CREDITS.md](media/CREDITS.md).
+Keep each pull request to one change. Leave the version number as it is; it changes when a new version is released. Don't add music, sounds or programs: Orca's plugin directory takes no binary files other than PNG, JPEG, WEBP and GIF images and WOFF or WOFF2 fonts.

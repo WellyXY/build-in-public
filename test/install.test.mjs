@@ -74,3 +74,17 @@ test('two videos a day: asked for another one, it waits for tomorrow and does no
   assert.equal(r.ok, true); assert.deepEqual([r.media.state, r.media.why], ['waiting', 'today']); assert.ok(!r.asked.some(l => l.startsWith('claude')))
   const kept = JSON.parse(fs.readFileSync(path.join(h.posts, 'memory.json'))); assert.equal(kept.today.films, 2)
 })
+
+test('a draft of version 0.1.0 with three kinds of music: it is there as it was, every one plays, the maker is named, and nothing is made anew', async () => {
+  const h = home(), id = 'old', dir = path.join(h.posts, 'media', folderOf(id)); fs.mkdirSync(dir, { recursive: true })
+  const tracks = ['bright', 'cinematic', 'relaxed'].map(mood => { const file = path.join(dir, `video-${mood}.mp4`); fs.writeFileSync(file, Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.from(mood)])); return { id: mood, mood, title: 'Song', by: 'Maker', license: 'CC BY 3.0', source: 'https://example.com', credit: 'Music: Song by Maker, CC BY 3.0', whole: 'x', file, ms: 12e3 } })
+  ready(h, id, { state: 'ready', kind: 'video', file: tracks[1].file, says: [], notes: [], issues: [], tracks, pick: 'cinematic', at: 1 })
+  fs.writeFileSync(path.join(h.posts, 'memory.json'), JSON.stringify({ settings: { on: true, media: true }, since: Date.now() }))
+  const before = fs.readdirSync(dir).sort(), r = await inside(h, async ({ start, ask, nap, asked }) => {
+    start(); await nap(6500); const plays = []; for (const track of ['bright', 'cinematic', 'relaxed']) plays.push(Buffer.from((await ask('post.part', { id: 'old', track })).data, 'base64').subarray(12).toString())
+    const p = (await ask('board.get')).posts; return { plays, error: p.error, music: p.music, post: p.items[0], claude: asked().filter(l => l.startsWith('claude')).length }
+  })
+  assert.deepEqual([r.plays, r.error, r.music, r.claude], [['bright', 'cinematic', 'relaxed'], null, '', 0])
+  assert.deepEqual([r.post.state, r.post.media.state, r.post.media.pick, r.post.credit], ['ready', 'ready', 'cinematic', 'Music: Song by Maker, CC BY 3.0'])
+  assert.ok(new URL(r.post.link).searchParams.get('text').endsWith('Music: Song by Maker, CC BY 3.0')); assert.deepEqual(fs.readdirSync(dir).sort(), before)
+})

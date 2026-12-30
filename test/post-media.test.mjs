@@ -1,11 +1,13 @@
 // What stands below a post, and the film or picture that comes with it. No real browser and no network: only what decides.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { inPost, make } from '../src/post/media.mjs'
-import { openPage } from '../src/post/render.mjs'
+import { find } from '../src/post/ask.mjs'
+import { film as real, openPage } from '../src/post/render.mjs'
 import { covered, endPlace, seenBy, stage } from '../src/post/stage.mjs'
 import { fetchOpen, shownIn } from '../src/post/pictures.mjs'
 import { demoOf, releaseStory } from '../src/post/sources.mjs'
@@ -109,8 +111,6 @@ test('one broken scene: it stops, hands over nothing, and what an earlier try le
   for (const x of [{ film: async () => { throw new Error('scene 2 is not the one that was planned') } }, { run: s => s === 'faults()' ? ['the picture of scene 2 is missing'] : 1 }]) {
     const m = await shoot({ dir, ...x }); assert.deepEqual([m.state, m.file, m.cover, fs.existsSync(old)], ['none', undefined, undefined, false]); assert.match(m.detail, /^Scene 2 .*\.$/) // in words for people, not those of the program
   }
-  let n = 0; const late = await shoot({ film: async ({ file }) => { if (++n === 3) throw new Error('scene 1 is empty'); fs.writeFileSync(file, 'film'); return { ms: 12e3 } } })
-  assert.deepEqual([late.state, late.tracks.length, late.notes.some(x => x.what === 'less_music'), late.tracks.every(t => fs.existsSync(t.file))], ['ready', 2, true, true]) // the film is there; only one kind of music is not
 })
 
 test('sent back twice at most, then the film comes with what is still wrong; a small thing is looked at once; one that is private is not handed over', async () => {
@@ -433,4 +433,29 @@ test('the user\'s own words, reply and film: checked together, taken only when w
 test('written again: judged by the rules of now; when it is too small for a post, it says so and waits to be put away', async () => {
   const go = async write => { const s = setup({ ai: brain({ judge: () => write ? undefined : { write: false, same: null, story: null, why: 'Only a few people would notice', small: null, does: '' } }) }); item(s.w, 'b1', 7, { status: 'done', events: [], description: '<!-- card -->\n\u4efb\u52d9\uff1ax\n\u968e\u6bb5\uff1a\u5b8c\u6210\n' }); s.store.add({ id: 'card:7:done', kind: 'card', n: 7, bot: 'b1', title: 't', at: 1, found: 1, state: 'ready', story: 'old', post: 'Old words.', checked: 'x', tries: 1, asks: 4 }); s.p.again({ id: 'card:7:done' }); await s.p.tick(); return s.p.list().items.find(t => t.id === 'card:7:done') }
   const small = await go(false); assert.deepEqual([small.state, small.where, small.why, small.reason, small.post, small.link], ['maybe', 'you', 'small', 'Only a few people would notice', null, null])
+})
+
+test('a music file of the user\'s own: only one that is there is kept; it reaches the film and nothing else, and one that can\'t be used is said without its name', async () => {
+  const dir = temp(), song = path.join(dir, 'somebody song.mp3'); fs.writeFileSync(song, 'x'); let given
+  const s = setup({}), p = s.make({ film: async t => { given = t.music; return { state: 'none', why: 'no_picture' } } }), set = async music => { const r = await p.set({ music }); return r.ok ? r.posts.music : r.error }
+  for (const [x, kept] of [[song, song], [`'${song}'`, song], [path.join(dir, 'gone.mp3'), 'music'], [dir, 'music'], ['song.mp3', 'music'], ['', '']]) assert.equal(await set(x), kept, x)
+  for (const [music, sound, notes] of [[song, { lufs: -14, peak: -2 }, []], [song, null, ['music']], [null, null, []]]) {
+    let n = 0; const m = await shoot({ music, film: async x => { n++; given = x.music; fs.writeFileSync(x.file, 'film'); return { ms: 12e3, sound } } })
+    assert.deepEqual([m.kind, n, given, m.notes.map(x => x.what)], ['video', 1, music, notes]); assert.ok(!JSON.stringify([m.notes, m.says, m.asked]).includes('somebody'))
+  }
+})
+
+const CHROME = process.env.CHROME, FFMPEG = find('ffmpeg')
+test('a real film: silent without music; a short file lasts to the end; one that is no sound gives a silent film; no name of the file is in it', { skip: !(CHROME && FFMPEG) && 'needs CHROME and ffmpeg' }, async () => {
+  const dir = temp(), run = (...a) => { const r = spawnSync(FFMPEG, ['-hide_banner', '-y', ...a], { encoding: 'utf8' }); return r.stderr }, at = f => path.join(dir, f)
+  run('-f', 'lavfi', '-i', 'sine=440:duration=1', '-metadata', 'title=Secret Title', '-metadata', 'artist=Secret Artist', at('Secret Name.mp3')); fs.writeFileSync(at('picture.mp3'), png)
+  const page = await openPage(CHROME, undefined, dir)
+  try {
+    await page.show(stage({ pics: [], scenes: [{ type: 'words', say: 'One thing.' }, { type: 'words', say: 'Another thing.' }] }).html, 1920, 1080)
+    for (const [music, sounds] of [[null, false], [at('picture.mp3'), false], [at('Secret Name.mp3'), true]]) {
+      const file = at('out.mp4'), r = await real({ page, ffmpeg: FFMPEG, file, music, need: [1.4, 1.4] }), said = run('-i', file, '-af', 'silencedetect=n=-40dB:d=0.5', '-f', 'null', '-')
+      assert.deepEqual([!!r.sound, /Audio:/.test(said)], [sounds, sounds], String(music)); assert.ok(!/Secret/.test(said + fs.readFileSync(file, 'latin1')))
+      if (sounds) for (const [, from] of said.matchAll(/silence_start: ([\d.]+)/g)) assert.ok(from > r.ms / 1000 - 1, `silent from ${from}`)
+    }
+  } finally { await page.close() }
 })

@@ -5,12 +5,13 @@
 // failed; an edit goes through `checking`; the user takes it to opened → sent, or dropped.
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { asker, EngineError, MODELS } from './ask.mjs'
 import { postStore } from './keep.mjs'
 import { isOpen, isPublic, leaks, LIMIT, linkFor, localWords, weigh } from './leak.mjs'
 import { inPost, isKind, make, stands } from './media.mjs'
-import { creditRoom, fits, withCredit } from './music.mjs'
+import { fits, withCredit } from './music.mjs'
 import { editor, guard, judge, writer } from './prompts.mjs'
 import { accountOf, accounts, enough, finish, roomFor } from './tail.mjs'
 import { readShown } from '../shown.mjs'
@@ -31,8 +32,10 @@ const STOPS = 3 // times a film may be cut off, by the switch or by Orca, before
 const ALIVE = 2 * MIN // Orca stops a plugin that has said nothing for five minutes; a film takes longer than that
 const CLEAR = 30 * DAY // how long the files of a post that is done with stay
 const WROTE = ['ready', 'opened', 'sent', 'dropped', 'blocked', 'checking'], EDITS = ['ready', 'opened', 'blocked'], YOURS = ['ready', 'opened', 'blocked', 'checking', 'failed']
-const DEFAULTS = { on: true, media: true, accounts: [], language: 'English', words: [], allow: [], repos: {} }
+const DEFAULTS = { on: true, media: true, accounts: [], language: 'English', words: [], allow: [], music: '', repos: {} }
 const mark = s => createHash('sha256').update(s).digest('hex')
+/** A music file of the user's own by its whole path, as Finder copies it: '' for none, null when there is no such file. */
+const musicOf = x => { const s = String(x ?? '').trim().replace(/^(['"])(.*)\1$/, '$2'), f = s.replace(/^~(?=\/)/, os.homedir()); if (!s) return ''; try { return path.isAbsolute(f) && fs.statSync(f).isFile() ? f : null } catch { return null } }
 const words = l => [...new Set((Array.isArray(l) ? l : []).map(w => String(w).trim()).filter(w => w && w.length <= 80))].slice(0, 500)
 /** What was looked at before it got its link: the post, and the reply that goes below it. */
 const whole = t => t.reply ? `${t.post}\n\n${t.reply}` : t.post
@@ -178,16 +181,15 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     const made = thing.kind === 'card' ? await product(src) : null, site = await web(thing, src, made), name = nameFor(made?.name, s.language), own = made?.name ? null : called
     if (site?.ref) more += await pages(hub, thing, [site.ref], site.repo)
     // Before it is written it is not known whom it will name, so room is kept for all that may be there.
-    const spare = s.media ? creditRoom() : 0, lines = s.accounts, whom = [...new Set([...accounts(thing, `${v.story} ${src.text}`, lines, src.orca), ...lines.map(accountOf).filter(a => a && !a.name).map(a => a.at)])].slice(0, 3)
-    // The AI is asked to leave room for the line about the music. Words that are good but need that room are kept: then the card says so when the user picks.
-    const room = roomFor(site?.link, whom, spare)
+    const lines = s.accounts, whom = [...new Set([...accounts(thing, `${v.story} ${src.text}`, lines, src.orca), ...lines.map(accountOf).filter(a => a && !a.name).map(a => a.at)])].slice(0, 3)
+    const room = roomFor(site?.link, whom)
     const ref = Number(v.ref) || refOf(src.text, v.does) || null, also = (Array.isArray(v.also) ? v.also : []).slice(0, 5).map(String)
     let story = String(v.story)
     if (ref && !refs.includes(ref)) { refs = [...refs, ref]; more += await pages(hub, thing, [ref]) }
     const all = `${src.text}${more}`, avoid = thing.blocked?.length ? `\n\nDO NOT MENTION: ${thing.blocked.map(b => b.found).filter(Boolean).join(', ')}` : ''
     const brief = `${made?.name || own ? `PRODUCT NAME: ${made?.name || own}${name || own ? ' (it has to stand in the post, letter by letter)' : ''}\n` : ''}STORY (a summary of what to write about; it is not a source, never copy it into "from"): ${story}${group.length ? '\nSEVERAL SMALL THINGS TOLD TOGETHER: judge and tell them as one' : ''}${avoid}`
     // Without its subjects, or the name its notes give it, it is sent back once like anything else, but a good post is not thrown away over them.
-    const amiss = (d, free = spare) => faults(d, all, thing.kind === 'card', roomFor(site?.link, whom, free, d.topics), name), wrong = d => amiss(d) ?? (own && !stands(d.post, own) ? `IT DID NOT NAME THE PRODUCT. WRITE "${own}" IN IT, LETTER BY LETTER, AND NOT ONLY WHAT KIND OF THING IT IS` : null) ?? (enough(d.topics) ? null : 'IT NEEDED 3 SUBJECTS IN "topics"')
+    const amiss = d => faults(d, all, thing.kind === 'card', roomFor(site?.link, whom, 0, d.topics), name), wrong = d => amiss(d) ?? (own && !stands(d.post, own) ? `IT DID NOT NAME THE PRODUCT. WRITE "${own}" IN IT, LETTER BY LETTER, AND NOT ONLY WHAT KIND OF THING IT IS` : null) ?? (enough(d.topics) ? null : 'IT NEEDED 3 SUBJECTS IN "topics"')
     let d = await ask('write', writer(s.language, room), `${brief}\n\nMATERIAL:\n${all}`), e
     // Somebody else reads the draft next to the material: is it big enough, and does the material say so?
     for (let i = 0; i < 2 && (!e || wrong(d)) && left(thing.id) > 1; i++) { // one question is kept for the last check
@@ -198,8 +200,8 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
       if (e.write !== true || !has(all, e.does) && (story !== v.story || !has(src.text, v.does))) return save({ state: 'maybe', why: 'unsure', story, ref, refs, with: group.map(t => t.id), trouble: thing.asked ? !!thing.trouble : v.kind === 'trouble', reason: e.why ?? null })
       d = e
     }
-    if (!e || amiss(d, 0)) throw new Error(`the post was not usable: ${amiss(d, 0)?.toLowerCase() ?? 'nobody read it'}`)
-    const post = finish(d.post, { link: site?.link, ats: accounts(thing, d.post, lines, src.orca), topics: d.topics, spare })
+    if (!e || amiss(d)) throw new Error(`the post was not usable: ${amiss(d)?.toLowerCase() ?? 'nobody read it'}`)
+    const post = finish(d.post, { link: site?.link, ats: accounts(thing, d.post, lines, src.orca), topics: d.topics })
     const blocked = await check(post, ask), line = x => typeof x === 'string' ? x.slice(0, 200) : null
     save({ state: blocked.length ? 'blocked' : 'ready', story, ref, refs, with: group.map(t => t.id), from: d.from, trouble: thing.asked ? !!thing.trouble : v.kind === 'trouble', post, reply: null, tagged: true, checked: blocked.length ? null : mark(post), blocked, problem: line(d.problem), people: line(d.people), now: line(d.now), early: thing.kind === 'card' && !has(src.text, d.out) ? line(d.early) : null, also, ready: now(), site, demo: !!src.demo, media: s.media ? { state: 'waiting', tries: 0 } : null })
     if (store.get(thing.id)?.post === post) for (const t of group) store.update(t.id, t => t.why === 'small' ? { ...t, why: 'same', reason: null } : null)
@@ -297,8 +299,8 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
         try {
           const refs = [...new Set([...t.site?.ref ? [t.site.ref] : [], ...t.ref ? [t.ref] : [], ...t.refs ?? []])]
           const before = store.all().filter(x => x.id !== t.id && x.media?.state === 'ready' && x.media.kind === 'video').sort((a, b) => b.media.at - a.media.at)
-          const past = { style: before[0]?.media.style ?? null, tracks: before.flatMap(x => (x.media.tracks ?? []).toSorted((a, b) => (b.id === x.media.pick) - (a.id === x.media.pick)).map(y => y.id)), keys: before.find(x => x.state === 'sent' && x.media.keys)?.media.keys ?? null }
-          save(await film({ thing: t, tag: t.site?.tag ?? t.tag ?? null, post: t.post, name: t.site?.name ?? (stands(t.post, t.called) ? t.called : null), unnamed: unnamed(t), repo: t.site?.repo ?? null, link: t.site?.link ?? null, refs, story: t.story, early: t.early ?? null, big: !t.trouble && !t.with?.length, past, o, hub, known: open, ask, safe, folder: folderOf(t.id, run), signal: stop.signal, step: s => { if (filming) filming.step = s; changed() }, log }))
+          const past = { style: before[0]?.media.style ?? null, keys: before.find(x => x.state === 'sent' && x.media.keys)?.media.keys ?? null }
+          save(await film({ thing: t, tag: t.site?.tag ?? t.tag ?? null, post: t.post, name: t.site?.name ?? (stands(t.post, t.called) ? t.called : null), unnamed: unnamed(t), repo: t.site?.repo ?? null, link: t.site?.link ?? null, refs, story: t.story, early: t.early ?? null, big: !t.trouble && !t.with?.length, past, music: settings().music || null, o, hub, known: open, ask, safe, folder: folderOf(t.id, run), signal: stop.signal, step: s => { if (filming) filming.step = s; changed() }, log }))
         } catch (e) {
           log(`film: ${e.message}`)
           if (stop.signal.aborted) { if (lock.mine()) halted(t.id, run); changed(); if (stopped || !settings().on || !settings().media) break; continue }
@@ -344,7 +346,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     const why = m.state === 'ready' && !g ? 'other' : m.why ?? (!wait ? null : !s.media ? 'off' : !s.on ? 'paused' : today().films >= FILMS || e.why === 'today' ? 'today' : begun(t) >= PER_POST ? 'tries' : e.ok ? null : 'engine'), step = filming?.id === t.id ? filming.step : null
     // While another one is made, or waits for that, the one that is there stays to be looked at.
     const x = g ?? m, again = g && g !== m ? { state, why, step } : null
-    return { state: g ? 'ready' : state, kind: x.kind ?? null, why: g ? g.why ?? null : why, name: g?.file ? path.basename(g.file) : null, dots: !!x.dots, cover: !!g?.cover, at: x.at ?? null, step, people: x.people ?? 0, detail: x.detail ?? null, notes: x.notes ?? [], issues: x.issues ?? [], short: !!x.short, own: !!g?.own, again, redo: g?.redo ?? null, old: !g && !!(m.had || m.state === 'ready'), can: s.media && s.on && ['none', 'ready'].includes(m.state) && FILMED.includes(t.state), full: today().films >= FILMS, tired: begun(t) >= PER_POST, pick: g?.pick ?? null, tracks: (g?.tracks ?? []).map(({ id, mood, title, by, license, source, credit, whole, ms }) => ({ id, mood, title, by, license, source, credit, whole, ms })) }
+    return { state: g ? 'ready' : state, kind: x.kind ?? null, why: g ? g.why ?? null : why, name: g?.file ? path.basename(g.file) : null, dots: !!x.dots, cover: !!g?.cover, at: x.at ?? null, step, people: x.people ?? 0, detail: x.detail ?? null, notes: x.notes ?? [], issues: x.issues ?? [], short: !!x.short, own: !!g?.own, again, redo: g?.redo ?? null, old: !g && !!(m.had || m.state === 'ready'), can: s.media && s.on && ['none', 'ready'].includes(m.state) && FILMED.includes(t.state), full: today().films >= FILMS, tired: begun(t) >= PER_POST, pick: g?.pick ?? null, ms: g?.ms ?? null, tracks: (g?.tracks ?? []).map(({ id, mood, title, by, license, source, credit, whole, ms }) => ({ id, mood, title, by, license, source, credit, whole, ms })) }
   }
   /** The line for the maker of the music the user picked. It stands below the post on X, and only words that leave room for it get a link. */
   const creditFor = t => { const m = good(t); return m?.tracks?.find(x => x.id === m.pick)?.credit ?? null }
@@ -428,6 +430,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
       if ('media' in x) s.media = x.media === true
       if ('accounts' in x) { s.accounts = words(x.accounts); if (s.accounts.some(l => !accountOf(l))) return no('account') }
       if ('language' in x) { const l = String(x.language ?? '').replace(/\s+/g, ' ').trim(); if (!l || l.length > 40) return no('language'); s.language = l }
+      if ('music' in x) { s.music = musicOf(x.music); if (s.music === null) return no('music') }
       if ('words' in x) s.words = words(x.words)
       if ('allow' in x) s.allow = words(x.allow)
       if ('repo' in x) { if (typeof x.repo !== 'string' || !store.memo.get().repos?.some(r => r.repo === x.repo)) return no('unknown'); s.repos = { ...settings().repos, [x.repo]: x.watch === true } }

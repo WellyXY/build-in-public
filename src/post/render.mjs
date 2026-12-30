@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { inflateSync } from 'node:zlib'
 import { envFor, find } from './ask.mjs'
-import { cues, mix } from './music.mjs'
+import { cues, under } from './music.mjs'
 
 export const FPS = 60
 const LONG = 6e5 // for one film, at the very most
@@ -90,10 +90,10 @@ const TINY = [96, 54]
 const tiny = b => Array.from({ length: Math.floor(b.length / (TINY[0] * TINY[1])) }, (_, i) => b.subarray(i * TINY[0] * TINY[1], (i + 1) * TINY[0] * TINY[1]))
 /** Is every scene of the finished file the one the page shows now? A film with a frame too few, an empty scene, or a scene that is an older or
  *  another picture is not a film: it stops here, and nothing is put in its place. */
-export const verify = async ({ page, ffmpeg, file, frames, signal }) => {
+export const verify = async ({ page, ffmpeg, file, frames, sound, signal }) => {
   const s = (await ff(ffmpeg, ['-xerror', '-i', file, '-map', '0:v', '-f', 'null', '-progress', 'pipe:1', '-'], { signal })).toString(), had = Number(/frame=(\d+)(?![\s\S]*frame=)/.exec(s)?.[1])
   if (had !== frames) throw new Error(`the film has ${had} pictures and should have ${frames}`)
-  await ff(ffmpeg, ['-xerror', '-i', file, '-map', '0:a', '-f', 'null', '-'], { signal })
+  if (sound) await ff(ffmpeg, ['-xerror', '-i', file, '-map', '0:a', '-f', 'null', '-'], { signal })
   const at = (await page.run('rests()')).map(ms => Math.round(ms / 1000 * FPS)), gray = `scale=${TINY.join(':')}:flags=area,format=gray`
   const is = tiny(await ff(ffmpeg, ['-i', file, '-vf', `select='${at.map(n => `eq(n\\,${n})`).join('+')}',${gray}`, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { signal }))
   const now = tiny(await ff(ffmpeg, ['-f', 'image2pipe', '-c:v', 'mjpeg', '-i', '-', '-vf', gray, '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], { signal, input: async to => { for (const n of at) { await page.run(`at(${n * 1000 / FPS})`); await pour(to, await page.shot()) } } }))
@@ -105,26 +105,27 @@ export const verify = async ({ page, ffmpeg, file, frames, signal }) => {
     if (spread < 1.5) throw new Error(`scene ${i + 1} is empty`)
   }
 }
-/** The film of a page (stage.mjs) to one track, its scenes on the track's own bars. `need`: how long each scene has to be. */
-export const film = async ({ page, ffmpeg, file, track, credit = '', need, signal }) => {
-  const times = cues(track, need)
-  await page.run(`cut(${JSON.stringify(times)},${JSON.stringify(credit)})`)
+/** The film of a page (stage.mjs). `need`: how long each scene has to be. `music`: a file of the user's own. Without one, or when it can't be used, the
+ *  film has no sound at all, and `sound` is null. */
+export const film = async ({ page, ffmpeg, file, music = null, need, signal }) => {
+  const times = cues(need)
+  await page.run(`cut(${JSON.stringify(times)})`)
   const bad = await page.run('faults()')
   if (bad.length) throw new Error(bad.join(', '))
-  const n = Math.round(times.end * FPS), t = `${file}.new.mp4`, wav = `${file}.new.wav`, late = Date.now() + LONG, m = mix(track, times, await page.run('events()'))
+  const n = Math.round(times.end * FPS), t = `${file}.new.mp4`, wav = `${file}.new.wav`, late = Date.now() + LONG
   try {
-    await ff(ffmpeg, [...m.inputs, '-filter_complex', `${m.filter(0)}[a]`, '-map', '[a]', '-c:a', 'pcm_s24le', wav], { signal })
-    const was = await loudness(ffmpeg, wav, signal)
-    if (!(was.lufs > -60)) throw new Error('the music is silent')
-    await ff(ffmpeg, ['-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-af', `volume=${(LOUD - was.lufs).toFixed(2)}dB,alimiter=limit=${PEAK}:level=false`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-map_metadata', '-1', '-movflags', '+faststart', t], { signal, input: async to => {
+    let was = null
+    // The words of ffmpeg name the file, so they are not passed on.
+    if (music) try { await ff(ffmpeg, [...under(music, times.end), '-map_metadata', '-1', '-c:a', 'pcm_s24le', wav], { signal }); was = await loudness(ffmpeg, wav, signal); if (!(was.lufs > -60)) was = null } catch { if (signal?.aborted) throw new Error('stopped') }
+    await ff(ffmpeg, ['-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', ...was ? ['-i', wav] : [], '-map', '0:v', ...was ? ['-map', '1:a'] : [], '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', ...was ? ['-af', `volume=${(LOUD - was.lufs).toFixed(2)}dB,alimiter=limit=${PEAK}:level=false`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : [], '-map_metadata', '-1', '-movflags', '+faststart', t], { signal, input: async to => {
       for (let i = 0; i < n; i++) {
         if (Date.now() > late) throw new Error('it took too long')
         await page.run(`at(${i * 1000 / FPS})`)
         await pour(to, await page.shot())
       }
     } })
-    await verify({ page, ffmpeg, file: t, frames: n, signal })
-    const sound = await loudness(ffmpeg, t, signal)
+    await verify({ page, ffmpeg, file: t, frames: n, sound: !!was, signal })
+    const sound = was && await loudness(ffmpeg, t, signal)
     fs.chmodSync(t, 0o600); fs.renameSync(t, file)
     return { ms: times.end * 1000, frames: n, sound }
   } finally { fs.rmSync(t, { force: true }); fs.rmSync(wav, { force: true }) }

@@ -4,7 +4,7 @@
 // were good enough, and the film is handed over only after somebody who knows nothing about it has seen it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { creditOf, cues, MEDIA, three, wholeCredit } from './music.mjs'
+import { cues, MEDIA } from './music.mjs'
 import { gather } from './pictures.mjs'
 import { blind, critic, director, eye, keys } from './prompts.mjs'
 import { referenceOf, study } from './refs.mjs'
@@ -123,8 +123,8 @@ export const plainly = e => {
 
 /** `unnamed`: the post leaves out the name its card gives. Then there is no film, whatever else the AI takes for a name. `ask(job, system, material, pictures)`, `safe(text)`: the same first check as for the words. `folder`: where this post's files go. `link`: where
  *  the post leads, `known(repo)`: can a stranger open it. `big`: made with all the care there is; otherwise it is looked at once and not sent back.
- *  `past`: { style, tracks, keys } of the films before. `step(name)` is told where it is. */
-export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed = false, repo, link = null, refs, story, early = null, big = true, past = {}, o, hub, known = async () => false, ask, safe, folder, signal, get, tools = render.tools, r = render, step = () => {}, log = () => {} }) => {
+ *  `past`: { style, keys } of the films before. `music`: a file of the user's own, or null. `step(name)` is told where it is. */
+export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed = false, repo, link = null, refs, story, early = null, big = true, past = {}, music = null, o, hub, known = async () => false, ask, safe, folder, signal, get, tools = render.tools, r = render, step = () => {}, log = () => {} }) => {
   const { chrome, ffmpeg } = tools(), notes = [], none = (why, x = {}) => ({ state: 'none', why, notes, ...x }), stop = () => { if (signal?.aborted) throw new Error('stopped') }
   // Whatever an earlier try left is gone before anything begins, so nothing old can ever be taken for new.
   fs.rmSync(folder, { recursive: true, force: true }); fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
@@ -232,9 +232,7 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
       return { state: 'ready', kind: 'picture', file, cover: p.data.length < 5e5 ? file : null, says: [], dots: marked(s), why, people: faces([s.n]), notes, ...x }
     }
     if (!page || !ffmpeg) return image(page ? 'no_ffmpeg' : 'no_browser')
-    const music = three(past.tracks)
-    if (!music.length) return image('no_music')
-    const letters = `data:font/ttf;base64,${fs.readFileSync(path.join(MEDIA, 'Inter.ttf')).toString('base64')}`, where = link?.replace(/^https:\/\/(?:www\.)?/, '').replace(/\/(?:pull|releases\/tag|issues)\/.*$/, '').replace(/\/$/, '') ?? ''
+    const letters = `data:font/woff2;base64,${fs.readFileSync(path.join(MEDIA, 'Inter.woff2')).toString('base64')}`, where = link?.replace(/^https:\/\/(?:www\.)?/, '').replace(/\/(?:pull|releases\/tag|issues)\/.*$/, '').replace(/\/$/, '') ?? ''
     const title = () => unnamed ? null : name ?? plan.name ?? repo?.split('/')[1] ?? null
     /** The page for the scenes there are now. Gives null when they are too few to tell anything. */
     // Words that name something no picture can show ("your fingerprint") stand alone, before the picture, instead of beside it. One line at most.
@@ -296,7 +294,7 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
     const jpeg = data => ({ type: 'image/jpeg', data })
     const besides = l => l.filter(s => s.type === 'show' && s.say).map(s => s.say)
     const five = async () => {
-      await page.run(`cut(${JSON.stringify(cues(music[0], shown.need))},'')`); const bad = await page.run('faults()'); if (bad.length) throw new Error(bad.join(', '))
+      await page.run(`cut(${JSON.stringify(cues(shown.need))})`); const bad = await page.run('faults()'); if (bad.length) throw new Error(bad.join(', '))
       const at = await page.run('rests()'), which = at.length <= 5 ? at.map((_, i) => i) : [0, ...shown.scenes.map((_, i) => i).slice(1, -1).toSorted((a, b) => (shown.scenes[b].lift?.length ?? 0) - (shown.scenes[a].lift?.length ?? 0)).slice(0, 3).sort((a, b) => a - b), at.length - 1], l = []
       for (const ms of which.map(i => at[i])) { await page.run(`at(${ms})`); l.push(await page.shot()) }
       return { file: put('keys.jpg', await r.board(ffmpeg, l, { width: 960, cols: 2, signal })), phone: await r.board(ffmpeg, l, { width: 390, cols: 2, signal }), which, says: besides(which.map(i => shown.scenes[i])) }
@@ -317,18 +315,18 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
       if (i >= BACKS) return image('weak', { issues: issues.slice(0, ISSUES) })
       await again(issues.length ? issues : [{ at: null, what: 'It was not good enough', fix: 'Make it clearer' }]).catch(e => { broken = e }); if (broken) return failed(broken); if (!shown) return FEW()
     }
-    const cut = async (t, file) => r.film({ page, ffmpeg, file: path.join(folder, file), track: t, credit: creditOf(t) ? wholeCredit(t) : '', need: shown.need, signal })
+    const file = path.join(folder, 'video.mp4')
     let first, backs = 0; issues = []
     for (;; backs++) {
       step('film')
-      try { first = await cut(music[0], `video-${music[0].mood}.mp4`) } catch (e) { return failed(e) }
+      try { first = await r.film({ page, ffmpeg, file, music, need: shown.need, signal }) } catch (e) { return failed(e) }
       step('critic')
-      const file = path.join(folder, `video-${music[0].mood}.mp4`), secs = Math.ceil(first.ms / 1000), sheets = []
+      const secs = Math.ceil(first.ms / 1000), sheets = []
       for (let at = 0; at < secs; at += 12) sheets.push(jpeg(await r.sheet(ffmpeg, file, { every: 1, width: 800, cols: 3, rows: 4, skip: at, signal })))
       sheets.push(jpeg(await r.sheet(ffmpeg, file, { every: Math.max(1, secs / 12), width: 390, cols: 3, rows: 4, signal })))
       // Somebody who gets the pictures and not one word of the post says what is new. Then another one compares.
       const seen = await ask('blind', blind, 'THE FILM', sheets.slice(-5)); stop()
-      const a = await ask('critic', critic, `POST:\n${post}\n\nWHO SAW ONLY THE FILM SAID: ${JSON.stringify({ product: seen?.product ?? null, new: seen?.new ?? null })}\n\nThe film is ${secs} s long. SOUND: ${first.sound ? `${first.sound.lufs} LUFS, highest ${first.sound.peak} dBTP` : 'not measured'}. Sheet k begins at second 12 × (k − 1); the last sheet is the one at phone width.`, sheets.slice(-5)); stop()
+      const a = await ask('critic', critic, `POST:\n${post}\n\nWHO SAW ONLY THE FILM SAID: ${JSON.stringify({ product: seen?.product ?? null, new: seen?.new ?? null })}\n\nThe film is ${secs} s long. SOUND: ${first.sound ? `${first.sound.lufs} LUFS, highest ${first.sound.peak} dBTP` : 'none, on purpose'}. Sheet k begins at second 12 × (k − 1); the last sheet is the one at phone width.`, sheets.slice(-5)); stop()
       if (a?.private !== false) { fs.rmSync(folder, { recursive: true, force: true }); return none('held') }
       issues = [...a.same === true && Array.isArray(a.off) && !a.off.length ? [] : [...(Array.isArray(a.off) ? a.off : []).filter(x => typeof x?.what === 'string'), ...a.same === true && Array.isArray(a.off) ? [] : [{ at: null, what: a.same === true ? 'Nobody looked whether each scene is about the same change' : `Somebody who saw only the film took it for: ${String(seen?.new ?? 'nothing')}`.slice(0, 160) }]].map(x => ({ at: x.at, what: x.what, fix: 'Scenes and words about the very change the POST tells', off: true, hard: true }))]
       issues = issuesOf({ ...a, must: [...issues, ...Array.isArray(a.must) ? a.must.map(m => ({ ...m, off: false, hard: false })) : []] }, besides(shown.scenes)); if (a.ok !== true && !issues.length) issues = [{ at: null, what: 'The last look at it gave no clear answer', fix: '' }]
@@ -337,7 +335,7 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
       if (!issues.length || !full || backs >= BACKS) break
       // One scene less is another film: it is made and looked at anew, for private things too.
       if (issues.every(x => x.twin)) {
-        const at = cues(music[0], shown.need).at
+        const at = cues(shown.need).at
         try { const m = await merge(issues, s => at.findLastIndex(t => t <= s + .5)); if (!shown) return FEW(); if (!m.merged) break; fs.rmSync(file, { force: true }); alike = m.stay; sheet = await five(); continue } catch (e) { return failed(e) }
       }
       fs.rmSync(file, { force: true })
@@ -347,12 +345,9 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
     if (alike || issues.some(x => x.twin)) notes.push({ what: 'alike' })
     issues = issues.filter(x => !x.twin)
     if (list_ && !shown.listed) notes.push({ what: 'no_list' })
-    const films = [{ t: music[0], ...first }]
-    // The first one is made and was looked at. When another kind of music goes wrong, that one is missing and this one stays.
-    for (const [i, t] of music.slice(1).entries()) try { step(`music ${i + 2}`); films.push({ t, ...await cut(t, `video-${t.mood}.mp4`) }) } catch (e) { stop(); log(`film: ${e.message}`); fs.rmSync(path.join(folder, `video-${t.mood}.mp4`), { force: true }); notes.push({ what: 'less_music', n: 1 }) }
-    try { await page.run(`cut(${JSON.stringify(cues(music[0], shown.need))},'')`) } catch (e) { return failed(e) }
+    if (music && !first.sound) notes.push({ what: 'music' })
+    try { await page.run(`cut(${JSON.stringify(cues(shown.need))})`) } catch (e) { return failed(e) }
     await page.run(`at((rests())[${shown.scenes.findIndex((s, i) => i && s.type !== 'words')}])`); const cover = put('cover.jpg', await page.shot('jpeg', 72))
-    return { state: 'ready', kind: 'video', file: path.join(folder, `video-${music[0].mood}.mp4`), cover, keys: sheet.file, says: shown.says, dots: shown.dots, ms: first.ms, why: null, style: shown.style, people: shown.people, notes, issues: issues.slice(0, ISSUES), backs, short: !full, pick: null,
-      tracks: films.map(({ t, ms, sound }) => ({ id: t.id, mood: t.mood, title: t.title, by: t.by, license: t.license, source: t.source, credit: creditOf(t), whole: wholeCredit(t), file: path.join(folder, `video-${t.mood}.mp4`), ms, sound })) }
+    return { state: 'ready', kind: 'video', file, cover, keys: sheet.file, says: shown.says, dots: shown.dots, ms: first.ms, why: null, style: shown.style, people: shown.people, notes, issues: issues.slice(0, ISSUES), backs, short: !full, pick: null, tracks: [] }
   } finally { await page?.close() }
 }

@@ -21,7 +21,7 @@ People who build a product with Orca and want to tell others about it, but never
 - **Holds back private things.** Fixed rules look for keys, passwords, email addresses, file paths, computer names, phone numbers, private project names and words you list. Then an AI reads the post once more. If either finds something, there is no Open X button until you fix it. This can still miss something, so read every draft before you post it.
 - **Doesn't flood you.** If you already posted twice in a week, it suggests a later day for the next one.
 - **Makes a short video, when there is something real to show.** It looks for screenshots that anyone can see without signing in: on the page of the change, in the release notes and on the project's front page on GitHub. For a finished task it also uses the pictures attached to that task. It moves and enlarges them under a few words from your post, and never draws a screen that doesn't exist. It tries to leave out screenshots with made-up data, but it can't always tell.
-- **Plays it in the draft, with three kinds of music.** Listen to them and pick one. The line that names its maker is added to the post.
+- **Plays it in the draft.** The video has no sound, unless you name a music file of your own, see [Music](#music).
 - **Looks at the video before you do.** Private things in the screenshots are covered: email addresses, customers, file paths, computer names and people. One kind of name can stay: accounts that already stand in a public screenshot of the very project your post links to. The draft tells you how many. A second AI then looks through the finished video, one picture for every second. When two scenes are alike, one is taken out.
 - **Says so when there is no video.** Many updates have no fitting screenshot. Then you get one picture, or only the words and the reason.
 - **Takes your own video instead.** Press **Use my own video** and choose an MP4 of up to 50 MB.
@@ -47,15 +47,17 @@ Keep the `--path` part: without it the browser lands in the folder you are in, a
 
 Without these tools a post gets a picture at most, and the draft says what is missing. Playing a draft's video and using your own need neither.
 
-**From Orca:** open Settings → Plugins, search for "Build in Public", and install it.
+**From GitHub, in Orca:** open Settings → Plugins, choose **Add plugin → From a Git URL…**, and enter `https://github.com/WellyXY/build-in-public`.
 
-**From a terminal:**
+**From GitHub, in a terminal:**
 
 ```sh
 orca plugin install WellyXY/build-in-public
 ```
 
 Orca shows what the plugin can do and prints a command ending in `--approve <fingerprint>`. Run that command to approve the plugin and finish.
+
+**From Orca's community catalog:** open Settings → Plugins, search for "Build in Public", and install it. If the search doesn't find it, the catalog doesn't list it yet; [its page in the directory](https://orca.dev/plugins/wellyxy/build-in-public) shows the status. Install it from GitHub until then.
 
 ## Set it up
 
@@ -85,13 +87,24 @@ Leave it empty and only `@orca_build` is there. The plugin never guesses an acco
 
 The video is made in the background and usually takes 10 to 30 minutes. The words are ready before that. Under a draft without one you find **Make a video** or **Try the video again**, and under one you don't like **Make another video**. The old one stays until the new one is good.
 
+#### Music
+
+The plugin brings no music, so its videos are silent. To have music under them, enter the whole path of a music file on your computer under **Settings → Music for your videos**. On a Mac, select the file in Finder and press Option-Command-C to copy its path. MP3, M4A and WAV work, and so does anything else `ffmpeg` can read.
+
+- It counts for videos made from then on. For a draft that already has a video, press **Make another video**; that uses your Claude usage again.
+- The music begins at the start of the file, starts over if the file is shorter than the video, and fades out at the end.
+- Use only music you have the right to use. The plugin doesn't know whose it is, so if its license asks for the maker's name, write that in the post or the first reply yourself.
+- If the file can't be used, the video is made without sound and the draft says so.
+
+#### Like a video you know
+
 Do you want it to look like a video you know? Attach that video to the task in Orca, with "reference" in its file name. Its length, pace and layout are measured; nothing is copied out of it.
 
 ## Post it with the video
 
 X's link can carry only words, so you add the video yourself:
 
-1. Play the video in the draft. Check that nothing private is in it, and pick the music.
+1. Play the video in the draft. Check that nothing private is in it.
 2. Press **Open X**. The draft now shows the steps. Press **Show file** there, so that you have the video at hand.
 3. Press **Open X** in the steps. X opens with the words filled in. Drag the file into the post, wait until it is uploaded, and press Post.
 4. If you wrote a first reply, copy it from the draft and post it under your own post.
@@ -113,7 +126,8 @@ Turn off **Write drafts automatically**. It stops at once, and drafts already wr
 - **Know which words are private:** it reads this computer's name, your login name and your git email address. They are only compared with the draft and are not sent anywhere.
 - **Keep the drafts and settings** in `.orca-task-cards/auto-posts` in your home folder.
 - **Download public screenshots** from `github.com` and GitHub's own picture addresses, without your sign-in.
-- **Read what is attached to a finished task**, pictures and a reference video, from Orca's folder of attachments. It opens no other files of yours.
+- **Read what is attached to a finished task**, pictures and a reference video, from Orca's folder of attachments.
+- **Read your music file**, if you name one in Settings. Its sound goes into the videos made on this computer. The file, its name and its path are not sent anywhere. Apart from these, it opens no files of yours.
 - **Show these pictures to Claude**, through your own Claude Code: the public screenshots, the pictures attached to the task, and still pictures out of the finished video and of a reference video. Claude chooses among them, finds what has to be covered and checks the result. **So a picture you attach to a task is sent to Claude when that task is finished,** even if it isn't used. Turn off **Make a video for each post** if you don't want that.
 - **Make videos in the background.** It runs `ffmpeg` and Chrome Headless Shell on this computer. That browser can't reach the internet, and has nothing of your everyday browser.
 - **Keep your own video**, if you choose one, as a copy in the same folder as the drafts. It isn't sent anywhere, and nobody checks it for private things.
@@ -158,7 +172,7 @@ rm -rf ~/.orca-task-cards/auto-posts
 - Orca stops plugins that have been idle for a while. A new release may be noticed only after an agent has worked or you open the panel.
 - Only projects on GitHub can be watched for releases. Work on other projects is noticed through finished tasks.
 - Not every post gets a video. It depends on which screenshots there are.
-- Nobody but you can hear the music. The AI can't, so listen before you pick.
+- The AI can't hear. If you add music of your own, listen to the video before you post it.
 - The AI doesn't always decide the same way: the same release may get a post one time and be found too small another time.
 - What covers private things can miss something. Watch the video before you post it.
 - Videos and pictures of a post are deleted about a month after you posted or skipped it.
@@ -172,13 +186,4 @@ Pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to try
 
 The code is under the MIT License, see [LICENSE](LICENSE).
 
-The music, sounds and letters in `media` are by others and have their own licenses. All of them may be used in your videos, also commercially, when the maker of the music is named:
-
-- "Enthusiast" by Tours, CC BY 3.0
-- "Start the Day" by Lee Rosevere, CC BY 4.0
-- "there was a time" and "race the sun" by Scott Buckley, CC BY 4.0
-- "Night Owl" and "Day Bird" by Broke For Free, CC BY 3.0
-- Interface Sounds by Kenney, CC0
-- Inter by The Inter Project Authors, SIL Open Font License 1.1
-
-The tracks were cut to 50 seconds. Links to each of them are in [media/CREDITS.md](media/CREDITS.md).
+The letters of the videos, `media/Inter.woff2`, are Inter by The Inter Project Authors, under the SIL Open Font License 1.1. See [media/CREDITS.md](media/CREDITS.md).

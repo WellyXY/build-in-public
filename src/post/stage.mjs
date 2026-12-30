@@ -131,7 +131,6 @@ const endOf=i=>i+1<P.length?T[i+1]:Z
 const press=i=>P[i].press&&P[i+1]?.type==='show'?endOf(i)-.34:null
 // When each part comes up: after the camera has come to rest, one after the other, evenly over what is left.
 const liftAt=(i,k)=>{const s=P[i],a=T[i]+(s.tight?2:s.box&&s.to.z>s.from.z*1.1?1.45:.95),z=(press(i)??endOf(i))-(s.press?1:.5);return a+k*Math.min(1.3,(z-a)/s.up.length)}
-window.events=()=>{const l=[];P.forEach((s,i)=>{if(i)l.push({at:T[i],sound:'turn'});if(s.type==='show'){(s.up??[]).forEach((_,k)=>l.push({at:liftAt(i,k),sound:'lift'}));if(press(i))l.push({at:press(i),sound:'click'})}if(s.type==='pair')l.push({at:T[i]+1.7,sound:'rise'})});return l}
 window.faults=()=>[...says.flatMap((w,i)=>w&&big(w)?['words cut off in scene '+(i+1)]:[]),...$$('.end').filter(x=>x.scrollWidth>x.clientWidth).map(()=>'words cut off in the last scene'),...$$('img').flatMap(p=>!p.complete||!p.naturalWidth?['the picture of scene '+(1+Number(p.closest('[data-i]')?.dataset.i??P.length-1))+' is missing']:[]),...T.some((t,i)=>endOf(i)-t<.6)?['a scene has no time']:[]]
 /** A moment of each scene at which all of it stands. */
 window.rests=()=>P.map((s,i)=>1000*(s.type==='show'&&s.up?.length?Math.min(endOf(i)-.55,liftAt(i,0)+.6):mix(T[i],endOf(i),s.type==='pair'?.8:.66)))
