@@ -126,8 +126,9 @@ export const postsPanel = ({ s, ask, draw: redraw }) => {
     if (folds().posts) { only(id); redraw() } else show(id)
     const x = field(keyOf(id)); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length) }
   }
-  /** Orca asks the user before it opens X. It must be called inside the click itself, and only "yes, opened" is passed on. */
+  /** The task is read once more first: it may be one to leave out by now. Orca asks the user before it opens X, and wants that within moments of the click; only "yes, opened" is passed on. */
   const open = async id => {
+    if (busy.has(id) || !(await tell(id, 'post.check', { id }))?.ok) return
     const link = find(id)?.link
     if (!link || busy.has(id)) return
     busy.add(id); if (s.postOops) delete s.postOops[id]
@@ -135,7 +136,7 @@ export const postsPanel = ({ s, ask, draw: redraw }) => {
     try { r = await orca.shell.openExternal(link) } catch (e) { bad = e }
     busy.delete(id)
     if (r?.opened === true) await tell(id, 'post.opened', { id })
-    else { if (bad) oops(id, `Couldn't open X: ${bad.message ?? bad}`); redraw() }
+    else { if (bad) oops(id, /needs a click/i.test(bad.message ?? '') ? 'Reading the task took too long. Press Open X once more.' : `Couldn't open X: ${bad.message ?? bad}`); redraw() }
   }
   // Kept only while the page is open: keep.mjs saves only what it names, and these are not among it.
   const covers = new Map()

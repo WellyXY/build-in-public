@@ -63,7 +63,8 @@ test('a list that cannot be read is not an empty one: nothing is asked and the p
   const r = await s.p.anew(); assert.deepEqual([r.posts.on, r.posts.rules.cards], [false, [7]]); await s.p.set({ on: true }); await later(s); assert.deepEqual([one(s, 7).state, s.ai.calls.length], ['excluded', 0])
 })
 test('the same word however it is typed, and not another one that is only like it', () => {
-  for (const [text, word, is] of [['for LARKSPUR now', 'larkspur', true], ['\uff2c\uff41\uff52\uff4b\uff53\uff50\uff55\uff52 \uff12', 'Larkspur 2', true], ['Lark\u200bspur', 'Larkspur', true], ['blue-fern_app', 'Blue Fern', true], ['Larkspire and a lark, a spur', 'Larkspur', false]]) assert.equal(wordIn(text, [word]) !== null, is, text)
+  for (const [text, word, is] of [['for LARKSPUR now', 'larkspur', true], ['\uff2c\uff41\uff52\uff4b\uff53\uff50\uff55\uff52 \uff12', 'Larkspur 2', true], ['Lark\u200bspur', 'Larkspur', true], ['blue-fern_app', 'Blue Fern', true], ['Larkspire and a lark, a spur', 'Larkspur', false],
+    ['for ac me now', 'Acme', true], ['for ac\nme now', 'Acme', true], ['for ac-me now', 'Acme', true], ['\u7d66ac me\u7528', 'Acme', true], ['a mac menu', 'Acme', false]]) assert.equal(wordIn(text, [word]) !== null, is, text)
 })
 test('the hours: outside them nothing is asked and no film is begun, also when the user presses; it goes on by itself, and begins nothing new right before the end', async () => {
   const at = (h, m = 0) => new Date(2030, 0, 3, h, m).getTime()
@@ -85,4 +86,35 @@ test('“Don\'t write this”: nothing goes out, also after a restart; taken bac
   assert.deepEqual([s.ai.calls.length, one(s, 7).byYou, one(s, 7).title], [0, true, '任務 7'])
   await s.p.take({ id: 'card:7:done' }); await later(s); assert.equal(one(s, 7).post, POST + TAIL)
   await s.p.leave({ id: 'card:7:done' }); assert.equal(one(s, 7).link, null); await s.p.take({ id: 'card:7:done' }); assert.deepEqual([one(s, 7).state, one(s, 7).post, !!one(s, 7).link], ['ready', POST + TAIL, true])
+})
+
+const NAMED = i => { if (!i.events.some(e => e.id === 'e9')) i.events.push(note(`this is for ${SECRET}`, { id: 'e9' })) }, FILM = { state: 'none', why: 'no_picture' }
+test('a draft is written and then its task gets the word: its story does not go along with the next one, X is not opened, and the draft is kept', async () => {
+  const s = setup({ ai: brain({ judge: m => /TITLE: First/.test(m) ? { write: true, same: null, story: 'The Marigold numbers are in one place', ref: null, kind: 'new', why: 'w', also: [] } : undefined }) }), id = 'card:7:done'
+  const a = item(s.w, 'b1', 7, { title: 'First' }), b = item(s.w, 'b1', 8, { title: 'Second' }); list(s); await s.p.tick(); s.clock.t += 5 * MIN; end(s, a); await s.p.tick()
+  assert.equal((await s.p.check({ id })).ok, true); const n = s.ai.calls.length; NAMED(a)
+  assert.deepEqual([(await s.p.opened({ id })).error, one(s, 7).state, one(s, 7).link, one(s, 7).rule.what], ['left_out', 'excluded', null, SECRET])
+  s.clock.t += 5 * MIN; end(s, b); await s.p.tick(); assert.equal(one(s, 8).state, 'ready'); assert.ok(s.ai.calls.length > n); assert.ok(!/Marigold|Larkspur/.test(JSON.stringify(s.ai.calls.slice(n))))
+  a.events = []; await later(s); assert.deepEqual([one(s, 7).state, one(s, 7).post, !!one(s, 7).link], ['ready', POST + TAIL, true]) // the comment was taken back
+  const call = s.w.items.b1; s.w.items.b1 = call.filter(i => i !== a); assert.deepEqual([(await s.p.check({ id })).error, one(s, 7).link, one(s, 7).rule.by], ['unread', null, 'unread'])
+  s.w.items.b1 = call; await later(s); assert.equal((await s.p.check({ id })).ok, true)
+  // The word comes while the next one is being written: that one begins anew without the story.
+  const c = item(s.w, 'b1', 9, { title: 'Third' }), had = s.ai.calls.length; await later(s); s.ai.ask = (was => async (...q) => { if (/TITLE: Third/.test(q[1])) NAMED(a); return was(...q) })(s.ai.ask); s.clock.t += 5 * MIN; end(s, c); await s.p.tick(); await later(s)
+  assert.equal(one(s, 9).state, 'ready'); assert.equal(s.ai.calls.slice(had).filter(x => /Marigold/.test(x.material)).length, 1)
+})
+test('the word comes in the middle: that question was asked and none after it, whichever it was', async () => {
+  for (const job of ['judge', 'write', 'edit', 'guard', 'film']) {
+    let i, films = 0; const s = setup({ ai: brain({ [job]: () => { NAMED(i) } }) })
+    s.p = s.make({ film: async ({ ask }) => { films++; await ask('direct', 'd', 'first'); NAMED(i); await ask('eye', 'e', 'second'); return FILM } }); i = item(s.w, 'b1', 7); list(s); await s.p.tick(); s.clock.t += 5 * MIN; end(s, i); await s.p.tick(); await later(s)
+    assert.deepEqual([one(s, 7).state, films], ['excluded', job === 'film' ? 1 : 0], job); assert.equal(job === 'film' ? s.ai.calls.at(-1).material : s.ai.calls.at(-1).job, job === 'film' ? 'first' : job); assert.ok(!said(s).includes(SECRET), job)
+  }
+  // A post that tells several small things: one of them is left out, so all of the post is.
+  const little = k => ({ write: false, does: `it does ${k}`, small: `small ${k}`, why: 'Too small.', with: [] })
+  let s = setup({ ai: brain({ judge: (m, k) => k < 3 ? little(k) : { write: true, story: 'All at once', does: 'it does 3', with: ['card:1:done', 'card:2:done'], why: 'w' } }) }); list(s)
+  const l = [1, 2, 3].map(k => item(s.w, 'b1', k, { description: `it does ${k}` })); await s.p.tick(); for (const i of l) { s.clock.t += 5 * MIN; end(s, i); await s.p.tick() }
+  assert.equal(one(s, 3).state, 'ready'); NAMED(l[0]); assert.deepEqual([(await s.p.opened({ id: 'card:3:done' })).ok, one(s, 3).state, one(s, 3).rule.what], [false, 'excluded', '#1'])
+  // What the film before was like goes along with the next film, unless its task is left out by now.
+  const past = []; s = setup(); s.p = s.make({ film: async x => { past.push(x.past.style); return { state: 'ready', kind: 'video', file: '/nowhere/a.mp4', style: `style ${past.length}`, says: [] } } }); list(s)
+  const f = [1, 2, 3].map(k => item(s.w, 'b1', k)); await s.p.tick(); for (const i of f) { s.clock.t += 5 * MIN; if (i === f[2]) { s.clock.t += 864e5; NAMED(f[1]) } end(s, i); await s.p.tick() }
+  assert.deepEqual(past, [null, 'style 1', 'style 1'])
 })

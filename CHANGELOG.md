@@ -2,7 +2,8 @@
 
 ## 0.1.2
 
-- Leave out what must not go to Claude: tasks with certain words in them, tasks of a bot, or single tasks. It is checked on your computer, before a task is queued and again before anything of it is sent. Drafts and tasks from earlier versions are checked too.
+- Leave out what must not go to Claude: tasks with certain words in them, tasks of a bot, or single tasks. It is checked on your computer, before a task is queued and again before every question to Claude and before X is opened. Drafts and tasks from earlier versions are checked too.
+- **Updating from 0.1.1:** if something must not go to Claude, make your list before you update. The README says how, under “Updating from 0.1.1”.
 - **Don't write this** beside every task that waits, with **Undo**. What is left out is listed with the reason, and nothing is deleted.
 - If the list of what to leave out can't be read, nothing is written and the page says why.
 - Hours it may work, such as 09:30-23:30. Outside them nothing goes to Claude and no video is made.

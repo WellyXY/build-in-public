@@ -17,7 +17,9 @@ const decoded = s => s.replace(/(?:%[0-9a-f]{2})+/gi, x => { try { return decode
 export const fold = s => decoded(String(s ?? '')).normalize('NFKC').replace(/\p{Cf}/gu, '').toLowerCase().normalize('NFKC').replace(/[\s\p{Pd}_.]+/gu, ' ').trim()
 const tight = s => s.replaceAll(' ', '')
 /** Is it there? Also inside a longer word: held back once too often costs a post, once too little cannot be taken back. */
-const holds = (text, word) => { const w = fold(word), t = tight(w); return text.includes(w) || (t.length >= 6 || /[^\x00-\x7f]/.test(t)) && tight(text).includes(t) }
+const holds = (text, word) => { const w = fold(word), t = tight(w); return text.includes(w) || (t.length >= 6 || /[^\x00-\x7f]/.test(t) ? tight(text).includes(t) : apart(t).test(text)) }
+/** A short word taken apart, "ac me" for "acme". Only as words of their own, or the end of one word and the beginning of the next would make it up in ordinary sentences. */
+const apart = t => new RegExp(`(?<![a-z0-9])${[...t].map(c => c.replace(/[^a-z0-9]/, '\\$&')).join(' ?')}(?![a-z0-9])`)
 /** The first word of the list that stands in this text, or null. */
 export const wordIn = (text, words) => { if (!words.length) return null; const f = fold(text); return words.find(w => holds(f, w)) ?? null }
 

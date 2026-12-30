@@ -101,8 +101,15 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
   /** How long the AI may still be asked by the user's hours. */
   const hoursLeft = () => { const r = store.rules.get(); return r.bad ? 0 : openFor(r.rules.hours, now()) }
   /** The only way to the AI: every question about anything passes here, with all the words that go along. `list`: the rules the thing was held against when all
-   *  of it was read. When they are others by now, or the words hold one of them (a page the notes lead to may), nothing is sent. `mine`: the thing is counted. */
-  const tell = async (thing, list, mine, job, system, material, pictures) => {
+   *  of it was read. When they are others by now, or the words hold one of them (a page the notes lead to may), nothing is sent. The task is read again before
+   *  every question, for a comment may have come since; so are those `along`, whose words go with it: without one of them it has to begin anew.
+   *  `mine`: the thing is counted. `still`: throws when nobody waits for the answer any more. */
+  const tell = async (thing, list, { mine = false, along = [], still = () => {} }, job, system, material, pictures) => {
+    still()
+    const was = store.rules.get(); if (was.bad) throw new Halt('rules')
+    const held = await fresh(store.get(thing.id) ?? thing, was); if (held) throw new Excluded(held)
+    if ((await cleared(along, was, fresh)).length < along.length) throw new Halt('changed')
+    still()
     if (spent() >= HARD) throw new Error(`asked ${HARD} times today`)
     const r = store.rules.get(), t = store.get(thing.id)
     if (r.bad) throw new Halt('rules')
@@ -113,13 +120,20 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     count(mine ? thing.id : null, 1)
     try { return await ai.ask(system, material, MODELS[job], ...pictures ? [pictures] : []) } catch (e) { if (e instanceof EngineError && e.why !== 'error') count(mine ? thing.id : null, -1); throw e }
   }
-  const asking = (id, run, list) => async (job, system, material) => {
+  const asking = (id, run, list, along) => (job, system, material) => tell({ id }, list, { mine: true, along, still: () => {
     if (!settings().on || store.get(id)?.run !== run) throw new Error('stopped')
     if (left(id) < 1) throw new Error(`asked ${ASKS} times about one thing`)
-    return tell({ id }, list, true, job, system, material)
-  }
-  /** Which rule holds a thing back, after reading all there is of it; null when none does. What cannot be read is held back too, and looked at again. */
+  } }, job, system, material)
+  /** Which rule holds a thing back, after reading all there is of it; null when none does. What cannot be read is held back too, and looked at again.
+   *  A post that tells several things together is held back with any of them. */
   const ruleOf = async (thing, r, more = []) => {
+    const own = await ruleOfOne(thing, r, more); if (own) return own
+    for (const id of thing.with ?? []) { const t = store.get(id), rule = t && await ruleOfOne(t, r); if (rule) return rule.by === 'unread' ? rule : { by: 'with', what: t.n ? `#${t.n}` : t.tag ?? t.id, where: null } }
+    return null
+  }
+  /** The same for something that was read before. The notes of a release stay as they are, and GitHub is not asked for them again and again. */
+  const fresh = (t, r) => t.kind === 'card' ? ruleOf(t, r) : known(t, r.rules, names())
+  const ruleOfOne = async (thing, r, more = []) => {
     const at = known(thing, r.rules, names(), more)
     if (at || !r.rules.words.length && !r.rules.bots.length) return at
     try {
@@ -131,6 +145,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
   }
   /** Writes down what the rules say of a thing: put away as it is, or given back as it was. */
   const ruled = (id, rule, list) => {
+    const is = store.get(id); if (is && (is.ruled ?? '') === list && JSON.stringify(is.rule ?? null) === JSON.stringify(rule) && (rule ? !HELD.includes(is.state) : is.state !== 'excluded')) return // nothing new
     store.update(id, t => {
       if (rule && HELD.includes(t.state)) return { ...t, state: 'excluded', was: t.state, rule, ruled: list, run: null }
       if (rule || t.state !== 'excluded') return { ...t, rule, ruled: list }
@@ -143,9 +158,12 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
   /** Held against the rules there are now, by reading it, and it passed. Only such a thing may be spoken of to the AI beside another one. */
   const passed = t => { const r = store.rules.get(); return !r.bad && t.state !== 'excluded' && !t.rule && (t.ruled ?? '') === r.id && !known(t, r.rules, names()) }
   /** Not held against the list as it is now. */
-  const stale = (t, r) => (t.ruled ?? '') !== r.id || t.rule?.by === 'unread' || (t.rule?.by === 'card') !== r.rules.cards.includes(ruleKey(t))
-  /** After the list changed: everything that may still be used is held against the new one. */
+  const stale = (t, r) => (t.ruled ?? '') !== r.id || ['unread', 'with'].includes(t.rule?.by) || (t.rule?.by === 'card') !== r.rules.cards.includes(ruleKey(t))
+  /** Has to be read before it is used: also a draft that could be opened in X, for its task may have got a comment since, or lost one. */
+  const unsure = (t, r) => stale(t, r) || (['ready', 'opened'].includes(t.state) || t.state === 'excluded' && !!t.post) && (t.kind === 'card' && !!r.id || !!t.with?.length)
+  /** Everything that may still be used is held against the list: all of it after the list changed, and the drafts every time. */
   const sift = () => sifting ? (onceMore = true, sifting) : sifting = (async () => {
+    await null // `sifting` is set before anything below can clear it
     try {
       do {
         onceMore = false
@@ -153,7 +171,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
         const used = t => t.state === 'excluded' || HELD.includes(t.state) || t.story && now() - t.found < TOLD || t.state === 'skip' && t.small && now() - t.at < WEEK
         for (const t of store.all()) {
           if (stopped || onceMore) break
-          if (used(t) && stale(t, r)) { const rule = await ruleOf(t, r, wordsOf(t)); if (!stopped && store.rules.get().id === r.id) ruled(t.id, rule, r.id) }
+          if (used(t) && unsure(t, r)) { const rule = await ruleOf(t, r, wordsOf(t)); if (!stopped && store.rules.get().id === r.id) ruled(t.id, rule, r.id) }
         }
       } while (onceMore && !stopped)
     } catch (e) { log(`posts: ${e.message}`) } finally { sifting = null }
@@ -202,7 +220,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     if (bad) log(`posts: ${bad.message}`)
   }
 
-  const told = id => store.all().filter(t => t.id !== id && WROTE.includes(t.state) && passed(t) && t.story && now() - t.found < TOLD).map(t => ({ id: t.id, story: t.story }))
+  const told = id => store.all().filter(t => t.id !== id && WROTE.includes(t.state) && passed(t) && t.story && now() - t.found < TOLD)
   const read = thing => { if (thing.kind === 'card') return cardStory(o, thing); const r = store.memo.get().repos?.find(r => r.repo === thing.repo); return releaseStory(hub, thing, r?.private, r?.own) }
   /** What was too small for a post in the same project this week, and is not in one yet. */
   const smalls = thing => !thing.project ? [] : store.all().filter(t => t.id !== thing.id && t.project === thing.project && passed(t) && t.state === 'skip' && t.why === 'small' && t.small && now() - t.at < WEEK).sort((a, b) => b.at - a.at).slice(0, MOST)
@@ -227,14 +245,15 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     return made ? { repo: its, ref: null, ...change, link: made.url, tag: tag && decodeURIComponent(tag), name: made.name ?? null } : change
   }
   /** Those of them that no rule holds back, each read again: a comment may have come since. */
-  const cleared = async (l, r) => { const out = []; for (const t of l) { const rule = await ruleOf(t, r); if (rule) ruled(t.id, rule, r.id); else out.push(t) } return out }
+  const cleared = async (l, r, read = ruleOf) => { const out = []; for (const t of l) { const rule = await read(t, r); if (rule) ruled(t.id, rule, r.id); else out.push(t) } return out }
   const compose = async (thing, put, r) => {
     let called = thing.called ?? null; const save = x => put({ ...x, called }) // kept with it: written again, nobody is asked for the name
-    const s = settings(), ask = asking(thing.id, thing.run, r.id), src = await read(thing), few = await cleared(smalls(thing), r)
+    const s = settings(), src = await read(thing), few = thing.asked ? [] : await cleared(smalls(thing), r), before = thing.asked ? [] : await cleared(told(thing.id), r, fresh)
+    const along = [...few, ...before], ask = asking(thing.id, thing.run, r.id, along)
     // One that had a draft and does not get another stays before the user with the reason, until the user puts it away.
     const putBy = why => thing.anew ? { state: 'maybe', why, post: null, reply: null, media: null } : { state: 'skip', why }
     if (src.hasPost && !thing.asked) return save(putBy('has_post'))
-    const material = `${src.text}\n\nALREADY TOLD:\n${JSON.stringify(told(thing.id))}${few.length ? `\n\nSMALL THINGS NOT TOLD YET:\n${JSON.stringify(few.map(t => ({ id: t.id, what: t.small })))}` : ''}\n\nLANGUAGE: ${s.language}`
+    const material = `${src.text}\n\nALREADY TOLD:\n${JSON.stringify(before.map(t => ({ id: t.id, story: t.story })))}${few.length ? `\n\nSMALL THINGS NOT TOLD YET:\n${JSON.stringify(few.map(t => ({ id: t.id, what: t.small })))}` : ''}\n\nLANGUAGE: ${s.language}`
     let v = thing.asked ? thing : await ask('judge', judge, material), refs = thing.refs ?? [], more = await pages(hub, thing, refs)
     if (!thing.asked) {
       // Only names in the notes: read those changes' own pages before saying anything about them.
@@ -246,6 +265,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     const ids = Array.isArray(v.with) ? v.with : [], group = thing.asked ? await cleared(store.all().filter(t => ids.includes(t.id) && t.state !== 'excluded'), r) : few.filter(t => ids.includes(t.id)) // written again: they are marked as told by now
     // Too small, and it stays so with only one other. What it does is kept: a third may make a post of them.
     if (!thing.asked && (v.write !== true || !v.story || ids.length && group.length < 2)) return save({ ...putBy('small'), reason: v.why ?? null, ...typeof v.small === 'string' && has(src.text, v.does) ? { small: v.small.slice(0, 300), does: v.does.slice(0, 500) } : {} })
+    if (thing.asked) along.push(...group)
     more += await together(group)
     const made = thing.kind === 'card' ? await product(src) : null, site = await web(thing, src, made), name = nameFor(made?.name, s.language), own = made?.name ? null : called
     if (site?.ref) more += await pages(hub, thing, [site.ref], site.repo)
@@ -343,7 +363,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
   let swept = false
   /** One film at a time, for a post whose words are ready. */
   const shoot = async () => {
-    const next = () => store.all().filter(t => FILMED.includes(t.state) && ['waiting', 'making'].includes(t.media?.state) && begun(t) < PER_POST).sort((a, b) => a.ready - b.ready)[0]
+    const next = () => store.all().filter(t => FILMED.includes(t.state) && !t.rule && ['waiting', 'making'].includes(t.media?.state) && begun(t) < PER_POST).sort((a, b) => a.ready - b.ready)[0]
     const wanted = () => settings().on && settings().media && next() && engine().ok && hoursLeft() >= FILMING
     if (stopped || swept && !wanted()) return
     const lock = store.hold()
@@ -369,15 +389,16 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
         const save = m => { if (lock.mine()) { store.update(t.id, x => { if (!theirs(x)) return null; const is = ended(x, { ...m, tries: m.tries ?? x.media.tries, stops: x.media.stops, run: null, at: now() }), other = x.media.had && is.state === 'ready' && !is.redo; made = m.state === 'ready' && m.kind === 'video'; return { ...x, media: is, ...other && x.state === 'opened' ? { state: 'ready' } : {} } }); sweep() } changed() }
         filming = { id: t.id, run, stop, step: null }; changed()
         const beat = timers.setInterval?.(() => { changed(); if (!hoursLeft()) stop.abort() }, ALIVE); beat?.unref?.()
+        const along = [], still = () => { if (stop.signal.aborted || !settings().on || !settings().media || !here(store.get(t.id) ?? {})) { stop.abort(); throw new Error('stopped') } }
         const ask = async (job, system, material, pictures) => {
-          if (stop.signal.aborted || !settings().on || !settings().media || !here(store.get(t.id) ?? {})) { stop.abort(); throw new Error('stopped') }
           // Whoever makes the film goes on after some mistakes. Not after this one.
-          try { return await tell(t, r.id, false, job, system, material, pictures ?? []) } catch (e) { if (e instanceof Excluded || e instanceof Halt) { barred = e; stop.abort() } throw e }
+          try { return await tell(t, r.id, { along, still }, job, system, material, pictures ?? []) } catch (e) { if (e instanceof Excluded || e instanceof Halt) { barred = e; stop.abort() } throw e }
         }
         try {
           const refs = [...new Set([...t.site?.ref ? [t.site.ref] : [], ...t.ref ? [t.ref] : [], ...t.refs ?? []])]
           const before = store.all().filter(x => x.id !== t.id && passed(x) && x.media?.state === 'ready' && x.media.kind === 'video').sort((a, b) => b.media.at - a.media.at)
-          const past = { style: before[0]?.media.style ?? null, keys: before.find(x => x.state === 'sent' && x.media.keys)?.media.keys ?? null }
+          const last = async fits => { for (const x of before) if (fits(x) && (await cleared([x], r, fresh)).length) { along.push(x); return x.media } }
+          const past = { style: (await last(() => true))?.style ?? null, keys: (await last(x => x.state === 'sent' && x.media.keys))?.keys ?? null }
           const is = await film({ thing: t, tag: t.site?.tag ?? t.tag ?? null, post: t.post, name: t.site?.name ?? (stands(t.post, t.called) ? t.called : null), unnamed: unnamed(t), repo: t.site?.repo ?? null, link: t.site?.link ?? null, refs, story: t.story, early: t.early ?? null, big: !t.trouble && !t.with?.length, past, music: settings().music || null, o, hub, known: open, ask, safe, folder: folderOf(t.id, run), signal: stop.signal, step: s => { if (filming) filming.step = s; changed() }, log })
           if (barred) throw barred
           save(is)
@@ -485,7 +506,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     let x
     const r = store.rules.get(), t = store.get(id); if (r.bad || !t) return
     const rule = await ruleOf(t, r); if (rule) return ruled(id, rule, r.id)
-    try { const blocked = await check(all, (...q) => tell(t, r.id, false, ...q)); x = { state: blocked.length ? 'blocked' : 'ready', blocked, checked: blocked.length ? null : mark(all) } } catch (e) { log(`posts: ${e.message}`); if (e instanceof Halt) return; if (e instanceof Excluded) return ruled(id, e.rule, r.id); x = { state: 'blocked', checked: null, blocked: [{ by: 'ai', what: 'not_checked', found: '' }] } }
+    try { const blocked = await check(all, (...q) => tell(t, r.id, {}, ...q)); x = { state: blocked.length ? 'blocked' : 'ready', blocked, checked: blocked.length ? null : mark(all) } } catch (e) { log(`posts: ${e.message}`); if (e instanceof Halt) return; if (e instanceof Excluded) return ruled(id, e.rule, r.id); x = { state: 'blocked', checked: null, blocked: [{ by: 'ai', what: 'not_checked', found: '' }] } }
     store.update(id, t => t.state === 'checking' && whole(t) === all ? { ...t, ...x, ready: t.ready ?? now() } : null)
     changed(); if (store.get(id)?.media?.state === 'waiting') plan(NEAR)
   }
@@ -495,16 +516,20 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
   const cut = () => filming?.stop.abort()
   const release = x => current && store.update(current.id, t => t.run === current.run ? { ...t, run: null, tries: t.tries - 1, ...x } : null)
   const sure = f => { const bad = e => { log(`posts: ${e.message}`); return no('disk') }; return x => { try { const r = f(x); return r instanceof Promise ? r.catch(bad) : r } catch (e) { return bad(e) } } }
+  /** Goes on with a draft only when its task, read now, may still be used. Otherwise the page gets the list too, where it says why. */
+  const usable = (x, go) => {
+    const t = typeof x?.id === 'string' ? store.get(x.id) : null, r = store.rules.get(), then = () => { const is = t && store.get(t.id); return is && !passed(is) ? answer(no(is.rule?.by === 'unread' ? 'unread' : 'left_out')) : go(is) }
+    return r.bad ? no('rules') : t && unsure(t, r) ? ruleOf(t, r, wordsOf(t)).then(rule => { ruled(t.id, rule, r.id); return then() }) : then()
+  }
   const all = {
     list, tick,
     poke: () => plan(Math.max(NEAR, GAP - (now() - looked))),
     start: () => { try { tidy(); mend() } catch (e) { log(`posts: ${e.message}`) } try { for (const t of store.all()) if (t.state === 'checking' && hoursLeft() >= LAST) void recheck(t.id, t.post, whole(t)) } catch (e) { log(`posts: ${e.message}`) } plan(FIRST) },
     // Orca stops an idle worker. That is not a failed try: whoever starts next writes it.
     stop: () => { stopped = true; cut(); timers.clearTimeout(timer); try { release() } catch {} },
-    opened: x => {
-      const t = typeof x?.id === 'string' ? store.get(x.id) : null, r = store.rules.get(), go = () => t && !passed(store.get(t.id)) ? no('left_out') : move(['ready', 'opened'], () => ({ state: 'opened', openedAt: now() }))(x)
-      return r.bad ? no('rules') : t && stale(t, r) ? ruleOf(t, r, wordsOf(t)).then(rule => { ruled(t.id, rule, r.id); return go() }) : go()
-    },
+    /** Asked right before X is opened: whether it still may be. */
+    check: x => usable(x, t => answer(t ? {} : no('unknown'))),
+    opened: x => usable(x, () => move(['ready', 'opened'], () => ({ state: 'opened', openedAt: now() }))(x)),
     /** Never write about this one. It is put away as it is, in the middle of being written too, and nothing of it is deleted. */
     leave: ({ id } = {}) => { const t = typeof id === 'string' ? store.get(id) : null; if (!t) return no('unknown'); if (!store.rules.set(r => ({ ...r, cards: [...new Set([...r.cards, ruleKey(t)])] }))) return no('rules'); quick(); return answer({}) },
     /** Takes that back. A word or a bot on the list still holds. */
@@ -570,6 +595,6 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
   all.part = async ({ id, track = null, from = 0 } = {}) => { const f = fileOf(id, 'file', track); return f ? readShown(f, from, films) : no('gone') }
   all.media = ({ id } = {}) => { const f = fileOf(id, 'cover'); try { return f ? { ok: true, type: f.endsWith('.png') ? 'image/png' : 'image/jpeg', data: fs.readFileSync(f, 'base64') } : no('gone') } catch { return no('gone') } }
   all.fileOf = fileOf
-  for (const k of ['leave', 'take', 'anew', 'opened', 'sent', 'pick', 'film', 'own', 'drop', 'back', 'again', 'edit', 'set']) all[k] = sure(all[k])
+  for (const k of ['leave', 'take', 'anew', 'check', 'opened', 'sent', 'pick', 'film', 'own', 'drop', 'back', 'again', 'edit', 'set']) all[k] = sure(all[k])
   return all
 }

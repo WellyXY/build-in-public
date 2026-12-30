@@ -79,15 +79,33 @@ Once it is on, **every task that any of your Orca bots finishes is sent to Claud
 
 Under **Settings → What is never written about** you can leave out:
 
-- **Tasks with these words**, such as a client's name. All of the task is searched: title, notes, every comment, agents' reports and the names of attached pictures. Capitals, full-width letters, and spaces or dashes between the parts make no difference. A word is also found inside a longer one, so very short words leave out more than you may want. This holds for releases too.
+- **Tasks with these words**, such as a client's name. All of the task is searched: title, notes, every comment, agents' reports and the names of attached pictures. Capitals, full-width letters, and spaces or dashes between the parts make no difference. A word is also found inside a longer one, so very short words leave out more than you may want. A word of fewer than 6 letters that is taken apart, such as “ac me”, is found only when its parts stand as words of their own. This holds for releases too.
 - **Tasks of a bot**: switch the bot off. A bot you make later starts on.
 - **Single tasks**, by number. Or press **Don't write this** beside a task that waits to be written, and **Undo** to take it back.
 
-It is compared on this computer, by fixed rules and without AI: once before a task is queued, and again right before anything of it is sent. That also holds for drafts you already have, and when you press Write it again, Save or Make a video. What is left out is listed under **Left out** with the reason. Nothing of it is deleted, and it comes back when you change the list.
+It is compared on this computer, by fixed rules and without AI: once before a task is queued, and again before every question to Claude, with the task read anew each time. So a task that gets such a word while its post is being written stops there. That also holds for drafts you already have, and when you press Write it again, Save, Make a video or Open X. What was told in earlier drafts goes along with new questions, so that nothing is told twice; that of a task you leave out doesn't. A task that can't be read isn't sent either. What is left out is listed under **Left out** with the reason. Nothing of it is deleted, and it comes back when you change the list.
 
 If the list can't be read, or is gone, nothing at all is written and the page says why. **Start a new list** there keeps the tasks that were already left out, but not your words, bots and hours, and leaves the switch off.
 
 What it can't do: a word that stands only inside a picture isn't noticed, and what was sent to Claude before you left it out can't be taken back.
+
+### Updating from 0.1.1
+
+0.1.1 has no list of what to leave out, and 0.1.2 goes on with what 0.1.1 had queued a few seconds after the update. **If something must not go to Claude, put your list there before you update**, not after. 0.1.1 takes no notice of it.
+
+Save this as `~/.orca-task-cards/auto-posts/rules.json`, with your own words, bot names and task numbers. All five names have to be there; a list can be empty, `[]`, and `hours` can be `null`.
+
+```json
+{
+  "version": 1,
+  "bots": ["Client work"],
+  "words": ["Larkspur"],
+  "cards": [12],
+  "hours": { "from": "09:30", "to": "23:30" }
+}
+```
+
+Then update. The page shows your list under **Settings** and what it holds back under **Left out**. If there is something wrong in the file, nothing is written and the page says what.
 
 ### Hours
 
