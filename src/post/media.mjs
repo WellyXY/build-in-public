@@ -46,10 +46,12 @@ const around = b => Array.isArray(b) && b.length === 4 && b.every(Number.isFinit
 const union = l => { const x = Math.min(...l.map(b => b[0])), y = Math.min(...l.map(b => b[1])); return [x, y, Math.max(...l.map(b => b[0] + b[2])) - x, Math.max(...l.map(b => b[1] + b[3])) - y] }
 const grown = (b, d) => { const x = Math.max(0, b[0] - d), y = Math.max(0, b[1] - d); return [x, y, Math.min(1, b[0] + b[2] + d) - x, Math.min(1, b[1] + b[3] + d) - y] }
 
-/** What the first AI answered, with everything left out that cannot be used. `fake(n)`: the page or the card itself says that its data is made up. */
+/** What the first AI answered, with everything left out that cannot be used. `fake(n)`: the page or the card itself says that its data is made up. Such a
+ *  picture is the real product with example data, and the film says so; made-up data that nobody owns up to is not shown. */
 export const planOf = (r, list, post, fake = () => false) => {
   const said = (Array.isArray(r?.pictures) ? r.pictures : []).filter(p => list[p?.n - 1]), fits = p => p.real === true && ['change', 'place'].includes(p.fits)
-  const invented = said.filter(p => fits(p) && (p.made_up !== false || fake(p.n))).map(p => p.n), headless = said.filter(p => fits(p) && p.headless === true).map(p => p.n)
+  // A heading with nothing under it promises too much, but on a picture of the trouble that may be the very trouble.
+  const invented = said.filter(p => fits(p) && p.made_up !== false && !fake(p.n)).map(p => p.n), headless = said.filter(p => fits(p) && p.headless === true && list[p.n - 1].when !== 'before').map(p => p.n)
   const good = new Map(said.filter(p => fits(p) && !invented.includes(p.n) && !headless.includes(p.n)).map(p => [p.n, p]))
   // Which side of the change a picture shows is what its own caption says; the AI only chooses among those that say it.
   const side = n => list[n - 1].when, isPair = p => p && good.get(p.before)?.fits === 'change' && good.get(p.after)?.fits === 'change' && side(p.before) === 'before' && side(p.after) === 'after'
@@ -124,13 +126,13 @@ export const plainly = e => {
 /** `unnamed`: the post leaves out the name its card gives. Then there is no film, whatever else the AI takes for a name. `ask(job, system, material, pictures)`, `safe(text)`: the same first check as for the words. `folder`: where this post's files go. `link`: where
  *  the post leads, `known(repo)`: can a stranger open it. `big`: made with all the care there is; otherwise it is looked at once and not sent back.
  *  `past`: { style, keys } of the films before. `music`: a file of the user's own, or null. `step(name)` is told where it is. */
-export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed = false, repo, link = null, refs, story, early = null, big = true, past = {}, music = null, o, hub, known = async () => false, ask, safe, folder, signal, get, tools = render.tools, r = render, step = () => {}, log = () => {} }) => {
+export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed = false, repo, link = null, refs, story, early = null, big = true, past = {}, music = null, o, hub, known = async () => false, ask, safe, barred, folder, signal, get, tools = render.tools, r = render, step = () => {}, log = () => {} }) => {
   const { chrome, ffmpeg } = tools(), notes = [], none = (why, x = {}) => ({ state: 'none', why, notes, ...x }), stop = () => { if (signal?.aborted) throw new Error('stopped') }
   // Whatever an earlier try left is gone before anything begins, so nothing old can ever be taken for new.
   fs.rmSync(folder, { recursive: true, force: true }); fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
   const put = (file, data) => { const f = path.join(folder, file); fs.writeFileSync(`${f}.new`, data, { mode: 0o600 }); fs.renameSync(`${f}.new`, f); return f }
   step('pictures')
-  const { list, seen } = await gather({ hub, o, thing, tag, repo, refs, story, get, ...ffmpeg ? { stills: d => r.stills(ffmpeg, d, signal) } : {} })
+  const { list, seen } = await gather({ hub, o, thing, tag, repo, refs, story, get, barred, ...ffmpeg ? { stills: d => r.stills(ffmpeg, d, signal) } : {} })
   stop()
   if (!list.length) return none(seen ? 'none_fit' : 'no_picture')
   // People stay on show only in pictures from the public project the post itself leads to. Whatever is not known to be that is not.
@@ -139,11 +141,13 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
   if (given?.closed) notes.push({ what: 'ref_closed' })
   if (given?.data && ffmpeg) try { step('reference'); ref = await study({ data: given.data, r, ffmpeg, ask, signal }); put('reference.txt', ref.notes); notes.push({ what: 'ref', text: ref.short }) } catch (e) { stop(); if (e.why && e.why !== 'error') throw e; log(`film: ${e.message}`); notes.push({ what: 'ref_closed' }) }
   const full = big || !!ref, fake = n => { const p = list[n - 1]; return p.demo || !!thing.demo && p.from === 'the card' }
+  const sampled = () => list.some((_, i) => fake(i + 1)) ? '\n\nEXAMPLE DATA: the pictures are the real product with example data in it, as its own page says, and the film says so at the end. That is no fault.' : ''
   const passed = new Map(), refused = new Set(), signs = new Map(), bars = new Map(), people = new Map()
   /** Asks for a plan with the pictures as they are now: those that were covered are shown covered, those that were refused not at all. */
   const planned = async (more = '') => {
     const at = list.map((_, i) => i + 1).filter(n => !refused.has(n)), now = at.map(n => passed.get(n) ?? list[n - 1])
-    const p = planOf(await ask('direct', director, `POST:\n${post}\n\nPICTURES:\n${now.map((p, i) => `${i + 1}. ${p.width}x${p.height}, from ${p.from}${p.when ? `, captioned ${p.when.toUpperCase()}` : ''}: ${p.says}`).join('\n')}${ref ? `\n\nREFERENCE:\n${ref.notes}` : ''}${past.style ? `\n\nNOT THIS LOOK: ${past.style}` : ''}${more}`, now), now, post, n => fake(at[n - 1])), own = x => ({ ...x, n: at[x.n - 1] })
+    const answer = await ask('direct', director, `POST:\n${post}\n\nPICTURES:\n${now.map((p, i) => `${i + 1}. ${p.width}x${p.height}, from ${p.from}${p.when ? `, captioned ${p.when.toUpperCase()}` : ''}: ${p.says}${fake(at[i]) ? ' (EXAMPLE DATA)' : ''}`).join('\n')}${ref ? `\n\nREFERENCE:\n${ref.notes}` : ''}${past.style ? `\n\nNOT THIS LOOK: ${past.style}` : ''}${more}`, now), p = planOf(answer, now, post, n => fake(at[n - 1])), own = x => ({ ...x, n: at[x.n - 1] })
+    for (const x of Array.isArray(answer?.pictures) ? answer.pictures : []) log(`film: picture ${at[x?.n - 1]} of ${list.length} (${list[at[x?.n - 1] - 1]?.from}): real ${x?.real}, fits ${x?.fits}, made up ${x?.made_up}, no rows ${x?.headless}`)
     return { ...p, used: p.used.map(n => at[n - 1]), invented: p.invented.map(n => at[n - 1]), headless: p.headless.map(n => at[n - 1]), signs: new Map([...p.signs].map(([n, s]) => [at[n - 1], s])), scenes: p.scenes.map(own), pair: p.pair && { before: own(p.pair.before), after: own(p.pair.after) } }
   }
   step('plan')
@@ -246,7 +250,7 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
       // The film ends on the part of the product it was about, large and clear, and only on one with nobody else's sign in what is seen of it; best without a bar.
       const ends = [...result.toReversed(), ...pair ? [pair.after] : []].map(s => { const p = picOf(s), c = cuts.has(key(s)), b = c ? null : s.box, seen = c ? s.box : seenBy(b ?? [0, 0, 1, 1], p, 'x', endPlace(b, p)); return { s, b, seen, grey: c ? 0 : grey(s.n, seen) } }).filter(x => sign(x.s.n, x.seen) === 0 && x.grey <= MUCH).sort((a, b) => (a.grey > 0) - (b.grey > 0) || !!b.s.list - !!a.s.list), last = ends[0]
       // Whether what they show is somebody's real work is not known for certain, so it is not said.
-      const foot = `${web ? `Screenshots from github.com/${repo}` : 'Product screenshots'}${views.some(marked) ? ' \u00b7 private things are covered' : ''}`
+      const foot = `${web ? `Screenshots from github.com/${repo}` : 'Product screenshots'}${views.some(s => fake(s.n)) ? ' \u00b7 example data' : ''}${views.some(marked) ? ' \u00b7 private things are covered' : ''}`
       const from = [null, ...trouble.flatMap(s => show(s).map(() => s)), ...pair ? [null] : [], ...result.flatMap(s => show(s).map(() => s)), null] // which part of the plan each scene is
       const scenes = [{ type: 'words', ...plan.hook }, ...trouble.flatMap(show), ...pair ? [{ type: 'pair', split: [pair.before, pair.after].map(x => ({ pic: at({ n: x.n }), box: x.box })) }] : [], ...result.flatMap(show), { type: 'end', name: title(), what: plan.what ?? '', link: where, early: early ?? '', foot, ...last ? { pic: at(last.s), box: last.b } : {} }]
       const style = plan.style && plan.style !== past.style ? plan.style : Object.keys(STYLES).find(k => k !== past.style && (!ref || STYLES[k].dark === ref.dark))
@@ -305,7 +309,7 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
       step('keys')
       try { sheet = await five() } catch (e) { return failed(e) }
       if (!full) break
-      const a = await ask('keys', keys, `POST:\n${post}\n\n${beside ? '' : 'There is no example this time.'}`, [jpeg(fs.readFileSync(sheet.file)), jpeg(sheet.phone), ...beside ? [jpeg(beside)] : []]); stop()
+      const a = await ask('keys', keys, `POST:\n${post}\n\n${beside ? '' : 'There is no example this time.'}${sampled()}`, [jpeg(fs.readFileSync(sheet.file)), jpeg(sheet.phone), ...beside ? [jpeg(beside)] : []]); stop()
       issues = issuesOf(a, sheet.says); if (a?.ok === true && !issues.length) break
       // When nothing else is wrong, two that are alike need no new plan and no new look at the five: the film is looked at all the same.
       if (issues.some(x => x.twin) && (i >= BACKS || issues.every(x => x.twin))) {
@@ -326,7 +330,7 @@ export const make = async ({ thing, tag = thing.tag, post, name = null, unnamed 
       sheets.push(jpeg(await r.sheet(ffmpeg, file, { every: Math.max(1, secs / 12), width: 390, cols: 3, rows: 4, signal })))
       // Somebody who gets the pictures and not one word of the post says what is new. Then another one compares.
       const seen = await ask('blind', blind, 'THE FILM', sheets.slice(-5)); stop()
-      const a = await ask('critic', critic, `POST:\n${post}\n\nWHO SAW ONLY THE FILM SAID: ${JSON.stringify({ product: seen?.product ?? null, new: seen?.new ?? null })}\n\nThe film is ${secs} s long. SOUND: ${first.sound ? `${first.sound.lufs} LUFS, highest ${first.sound.peak} dBTP` : 'none, on purpose'}. Sheet k begins at second 12 × (k − 1); the last sheet is the one at phone width.`, sheets.slice(-5)); stop()
+      const a = await ask('critic', critic, `POST:\n${post}\n\nWHO SAW ONLY THE FILM SAID: ${JSON.stringify({ product: seen?.product ?? null, new: seen?.new ?? null })}\n\nThe film is ${secs} s long. SOUND: ${first.sound ? `${first.sound.lufs} LUFS, highest ${first.sound.peak} dBTP` : 'none, on purpose'}. Sheet k begins at second 12 × (k − 1); the last sheet is the one at phone width.${sampled()}`, sheets.slice(-5)); stop()
       if (a?.private !== false) { fs.rmSync(folder, { recursive: true, force: true }); return none('held') }
       issues = [...a.same === true && Array.isArray(a.off) && !a.off.length ? [] : [...(Array.isArray(a.off) ? a.off : []).filter(x => typeof x?.what === 'string'), ...a.same === true && Array.isArray(a.off) ? [] : [{ at: null, what: a.same === true ? 'Nobody looked whether each scene is about the same change' : `Somebody who saw only the film took it for: ${String(seen?.new ?? 'nothing')}`.slice(0, 160) }]].map(x => ({ at: x.at, what: x.what, fix: 'Scenes and words about the very change the POST tells', off: true, hard: true }))]
       issues = issuesOf({ ...a, must: [...issues, ...Array.isArray(a.must) ? a.must.map(m => ({ ...m, off: false, hard: false })) : []] }, besides(shown.scenes)); if (a.ok !== true && !issues.length) issues = [{ at: null, what: 'The last look at it gave no clear answer', fix: '' }]

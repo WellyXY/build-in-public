@@ -10,8 +10,9 @@ import { cleanEnv } from '../read.mjs'
 const PATIENCE = 24e4
 // Named by family, so the newest of each is used. Never the account's own default: that may be the dearest one.
 // The cheapest sees everything; only a post that is really written reaches the others. Measured on real
-// releases and on 48 invented leaks: `haiku` let one in twenty through now and then, `opus` none.
-export const MODELS = { judge: 'haiku', write: 'haiku', edit: 'sonnet', guard: 'opus', direct: 'opus', eye: 'opus', reader: 'sonnet', keys: 'opus', critic: 'opus', blind: 'sonnet' }
+// releases and on 48 invented leaks: `haiku` let one in twenty through now and then, `opus` none. The words are written by `opus` too: what
+// `haiku` wrote read like an advert, and `sonnet` as the editor made good lines dull.
+export const MODELS = { judge: 'haiku', write: 'opus', edit: 'opus', guard: 'opus', direct: 'opus', eye: 'opus', reader: 'sonnet', keys: 'opus', critic: 'opus', blind: 'sonnet' }
 /** The AI cannot be used right now. `why`: missing | signed_out | offline | limit | error. It says nothing about the post. */
 export class EngineError extends Error { constructor(why, detail = '') { super(detail || why); this.why = why } }
 

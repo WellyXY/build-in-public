@@ -17,7 +17,7 @@ import { editor, guard, judge, writer } from './prompts.mjs'
 import { accountOf, accounts, enough, finish, roomFor } from './tail.mjs'
 import { allOf, cardRule, Excluded, fold, Halt, hoursOf, known, openFor, ruleKey, wordIn } from './rules.mjs'
 import { readShown } from '../shown.mjs'
-import { cardNews, cardStory, github, pages, releaseNews, releaseStory, repoList } from './sources.mjs'
+import { cardNews, cardStory, frontPage, github, pages, releaseNews, releaseStory, repoList } from './sources.mjs'
 
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5
 const FIRST = 3e3, NEAR = 5e3, GAP = MIN, EVERY = 2 * MIN // cards: soon after an agent moved, and at least this often
@@ -76,6 +76,15 @@ export const faults = (d, src, card, room = LIMIT, name = null) => {
   if (lost) return `THESE WORDS ARE NOT IN THE MATERIAL: "${lost.slice(0, 200)}". COPY EXACTLY, AND LEAVE OUT WHATEVER THE MATERIAL DOES NOT SAY`
   return from.length ? null : 'IT DID NOT SAY WHAT IN THE MATERIAL IT RESTS ON'
 }
+// Words of an advert. A person who tells what happened does not ask "Want to …?" nor say "try my …".
+const ADVERT = [/^(?:want|looking|ready|need|tired|sick|struggling|ever wish\w*|imagine|introducing|meet|discover|say (?:hello|goodbye))\b[^.!\n]{0,90}(?:\?|\bintroducing\b)|^(?:introducing|imagine|discover|say (?:hello|goodbye))\b/i, /(?:^|[.!?,]\s+|\n)(?:(?:so|then|and|just|please)\s+)?(?:try|check out|grab|download|install|get)\s+(?:my|our)\b/i, /(?:^|[.!?]\s+|\n)now you can\b/i, /\b(?:excited|thrilled|happy|proud) to (?:announce|share|introduce)\b|\bgame.?changer\b/i]
+/** The words of a draft that sound like an advert, or null. */
+export const advert = post => { for (const r of ADVERT) { const m = r.exec(String(post ?? '').trim()); if (m) return m[0].trim() } return null }
+// What a card calls the place and not the product: "the market page", "source code".
+const PLACE = /^(?:(?:the|public|plugin|orca|github|market(?:place)?|source|code|web|home|front|listing|store|app|download|release|project|repo(?:sitory)?|page|site|website|link)s?\s*)+$|(?:\u9801\u9762|\u9875\u9762|\u7db2\u9801|\u7f51\u9875|\u7a0b\u5f0f\u78bc|\u539f\u59cb\u78bc|\u4ee3\u78bc|\u4ee3\u7801|\u6e90\u7801|\u5c08\u6848|\u9879\u76ee|\u9023\u7d50|\u94fe\u63a5|\u4e0b\u8f09|\u4e0b\u8f7d)$/i
+const repoIn = url => /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?(?:\/releases(?:\/.*)?)?\/?$/.exec(url ?? '')?.[1] ?? null
+/** "Tool: a new list" and "Tool: a fix" are of one product, when the same bot keeps both. */
+const family = title => /^\s*([^\uff1a:]{2,40})[\uff1a:]/.exec(title ?? '')?.[1].trim().toLowerCase() ?? null
 /** Private repository names that could not be mistaken for an everyday word. */
 const telling = name => /[-_\d]/.test(name) && name.length >= 5 || name.length >= 8
 
@@ -226,8 +235,22 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
   const smalls = thing => !thing.project ? [] : store.all().filter(t => t.id !== thing.id && t.project === thing.project && passed(t) && t.state === 'skip' && t.why === 'small' && t.small && now() - t.at < WEEK).sort((a, b) => b.at - a.at).slice(0, MOST)
   /** What the writer needs to know about them. The words that were found in their notes come first: the rest may be cut. */
   const together = async l => (await Promise.all(l.map(async t => { let text = ''; try { text = (await read(t)).text.slice(0, 5e3) } catch {} return `\n\nANOTHER SMALL THING OF THE SAME PROJECT, TOLD IN THE SAME POST: ${t.title}\n${t.does}\n${text}` }))).join('')
+  /** A public project of the user's own: GitHub says that the user may write to it, or the page beside it is of the same owner and name. Whatever cannot be read is not. */
+  const isMine = async (repo, beside = []) => {
+    try {
+      if (!await open(repo) || (await safe(repo)).length) return false
+      if (beside.some(x => !repoIn(x.url) && new URL(x.url).pathname.toLowerCase().replace(/\/$/, '').endsWith(`/${repo.toLowerCase()}`))) return true
+      const g = await hub.read(`repos/${repo}`); return g.private === false && g.permissions?.push === true
+    } catch { return false }
+  }
+  /** Where the product's own public page is: the project the card names beside the first address, or the one an earlier card of the same product had. */
+  const homeOf = async (thing, src) => {
+    for (const x of src.made ?? []) { const r = repoIn(x.url); if (r && await isMine(r, src.made)) return { repo: r, link: null } }
+    const f = !src.made?.length && !src.pulls?.length && family(thing.title), t = f && store.all().filter(t => t.id !== thing.id && t.project === thing.project && family(t.title) === f && t.site?.home && passed(t)).sort((a, b) => b.at - a.at)[0]
+    return t && await isMine(t.site.home, [{ url: t.site.link }]) ? { repo: t.site.home, link: t.site.link && await reach(t.site.link) ? t.site.link : `https://github.com/${t.site.home}` } : null
+  }
   /** What the card says was made: the first with an address a stranger can open and nothing private in it. */
-  const product = async src => { for (const x of src.made ?? []) if (!(await safe(`${x.name ?? ''} ${x.url}`)).length && await reach(x.url)) return x; return null }
+  const product = async src => { for (const [k, x] of (src.made ?? []).entries()) if ((!k || !repoIn(x.url) || await isMine(repoIn(x.url), src.made)) && !(await safe(`${x.name ?? ''} ${x.url}`)).length && await reach(x.url)) return x; return null }
   /** A name the post can be held to: not a whole sentence, and in letters the post is written in. */
   const nameFor = (name, language) => name && [...name].length <= 40 && (!/[^\x00-\u024f]/.test(name) || /[^\x00-\u024f]|chinese|japanese|korean/i.test(language)) ? name : null
   /** The name the notes themselves give the product, for a card that does not say what was made. The AI points at it; it counts only when it stands there
@@ -237,12 +260,13 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     return name && !/\n/.test(name) && !isKind(name) && stands(src.text, name) && nameFor(name, s.language) && !hidden().some(w => w.toLowerCase() === name.toLowerCase()) && !(await safe(name)).length ? name : null
   }
   /** Where people can see the change themselves: the release, or what a card says was made, or else the one public pull request it names. */
-  const web = async (thing, src, made = null) => {
+  const web = async (thing, src, made = null, home = null) => {
     if (thing.kind === 'release') return store.memo.get().repos?.find(r => r.repo === thing.repo)?.private === false && await open(thing.repo) ? { repo: thing.repo, ref: null, link: `https://github.com/${thing.repo}/releases/tag/${encodeURIComponent(thing.tag)}` } : null
     const [p, other] = src.pulls ?? []
     const change = p && !other && await open(p.repo) ? { ...p, link: `https://github.com/${p.repo}/pull/${p.ref}` } : null
     const [, its = null, tag = null] = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?(?:\/releases\/tag\/([^/?#]+))?\/?$/.exec(made?.url ?? '') ?? []
-    return made ? { repo: its, ref: null, ...change, link: made.url, tag: tag && decodeURIComponent(tag), name: made.name ?? null } : change
+    const own = home && { home: home.repo }
+    return made ? { repo: its ?? home?.repo ?? null, ref: null, ...change, link: made.url, tag: tag && decodeURIComponent(tag), name: PLACE.test(made.name ?? '') ? null : made.name ?? null, ...own } : change ? { ...change, ...own } : home ? { repo: home.repo, ref: null, link: home.link, tag: null, name: null, ...own } : null
   }
   /** Those of them that no rule holds back, each read again: a comment may have come since. */
   const cleared = async (l, r, read = ruleOf) => { const out = []; for (const t of l) { const rule = await read(t, r); if (rule) ruled(t.id, rule, r.id); else out.push(t) } return out }
@@ -261,13 +285,16 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
       if (v.write !== true && !v.same && named.length && thing.kind === 'release') { more = await pages(hub, thing, refs = named); v = await ask('judge', judge, `${material}${more}`) }
       if (v.same) return save({ ...putBy('same'), reason: v.why ?? null })
     }
+    const home = thing.kind === 'card' ? await homeOf(thing, src) : null, front = home && await frontPage(hub, home.repo)
     if (thing.kind === 'card' && !thing.asked) called = await calledIn(v.product, src, s)
+    if (front?.name) called = await calledIn(front.name, { text: front.name }, s) ?? called // the product's own page knows best what it is called
     const ids = Array.isArray(v.with) ? v.with : [], group = thing.asked ? await cleared(store.all().filter(t => ids.includes(t.id) && t.state !== 'excluded'), r) : few.filter(t => ids.includes(t.id)) // written again: they are marked as told by now
     // Too small, and it stays so with only one other. What it does is kept: a third may make a post of them.
     if (!thing.asked && (v.write !== true || !v.story || ids.length && group.length < 2)) return save({ ...putBy('small'), reason: v.why ?? null, ...typeof v.small === 'string' && has(src.text, v.does) ? { small: v.small.slice(0, 300), does: v.does.slice(0, 500) } : {} })
     if (thing.asked) along.push(...group)
     more += await together(group)
-    const made = thing.kind === 'card' ? await product(src) : null, site = await web(thing, src, made), name = nameFor(made?.name, s.language), own = made?.name ? null : called
+    const made = thing.kind === 'card' ? await product(src) : null, site = await web(thing, src, made, home), name = nameFor(made && site.name, s.language), own = name ? null : called
+    if (front) more += `\n\nTHE PRODUCT'S OWN PUBLIC PAGE (what it is, whom it helps, what people can already get; none of it is news by itself):\n${front.text}`
     if (site?.ref) more += await pages(hub, thing, [site.ref], site.repo)
     // Before it is written it is not known whom it will name, so room is kept for all that may be there.
     const lines = s.accounts, whom = [...new Set([...accounts(thing, `${v.story} ${src.text}`, lines, src.orca), ...lines.map(accountOf).filter(a => a && !a.name).map(a => a.at)])].slice(0, 3)
@@ -276,9 +303,9 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     let story = String(v.story)
     if (ref && !refs.includes(ref)) { refs = [...refs, ref]; more += await pages(hub, thing, [ref]) }
     const all = `${src.text}${more}`, unwanted = (thing.blocked ?? []).map(b => b.found).filter(w => w && !wordIn(w, r.rules.words)), avoid = unwanted.length ? `\n\nDO NOT MENTION: ${unwanted.join(', ')}` : ''
-    const brief = `${made?.name || own ? `PRODUCT NAME: ${made?.name || own}${name || own ? ' (it has to stand in the post, letter by letter)' : ''}\n` : ''}STORY (a summary of what to write about; it is not a source, never copy it into "from"): ${story}${group.length ? '\nSEVERAL SMALL THINGS TOLD TOGETHER: judge and tell them as one' : ''}${avoid}`
+    const brief = `${name || own ? `PRODUCT NAME: ${name || own}${name || own ? ' (it has to stand in the post, letter by letter)' : ''}\n` : ''}STORY (a summary of what to write about; it is not a source, never copy it into "from"): ${story}${group.length ? '\nSEVERAL SMALL THINGS TOLD TOGETHER: judge and tell them as one' : ''}${avoid}`
     // Without its subjects, or the name its notes give it, it is sent back once like anything else, but a good post is not thrown away over them.
-    const amiss = d => faults(d, all, thing.kind === 'card', roomFor(site?.link, whom, 0, d.topics), name), wrong = d => amiss(d) ?? (own && !stands(d.post, own) ? `IT DID NOT NAME THE PRODUCT. WRITE "${own}" IN IT, LETTER BY LETTER, AND NOT ONLY WHAT KIND OF THING IT IS` : null) ?? (enough(d.topics) ? null : 'IT NEEDED 3 SUBJECTS IN "topics"')
+    const amiss = d => faults(d, all, thing.kind === 'card', roomFor(site?.link, whom, 0, d.topics), name), wrong = d => amiss(d) ?? (own && !stands(d.post, own) ? `IT DID NOT NAME THE PRODUCT. WRITE "${own}" IN IT, LETTER BY LETTER, AND NOT ONLY WHAT KIND OF THING IT IS` : null) ?? (advert(d.post) ? `IT SOUNDS LIKE AN ADVERT: "${advert(d.post)}". TELL WHAT HAPPENED TO SOMEBODY INSTEAD` : null) ?? (enough(d.topics) ? null : 'IT NEEDED 3 SUBJECTS IN "topics"')
     let d = await ask('write', writer(s.language, room), `${brief}\n\nMATERIAL:\n${all}`), e
     // Somebody else reads the draft next to the material: is it big enough, and does the material say so?
     for (let i = 0; i < 2 && (!e || wrong(d)) && left(thing.id) > 1; i++) { // one question is kept for the last check
@@ -292,7 +319,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     if (!e || amiss(d)) throw new Error(`the post was not usable: ${amiss(d)?.toLowerCase() ?? 'nobody read it'}`)
     const post = finish(d.post, { link: site?.link, ats: accounts(thing, d.post, lines, src.orca), topics: d.topics })
     const blocked = await check(post, ask), line = x => typeof x === 'string' ? x.slice(0, 200) : null
-    save({ state: blocked.length ? 'blocked' : 'ready', story, ref, refs, with: group.map(t => t.id), from: d.from, trouble: thing.asked ? !!thing.trouble : v.kind === 'trouble', post, reply: null, tagged: true, checked: blocked.length ? null : mark(post), blocked, problem: line(d.problem), people: line(d.people), now: line(d.now), early: thing.kind === 'card' && !has(src.text, d.out) ? line(d.early) : null, also, ready: now(), site, demo: !!src.demo, media: s.media ? { state: 'waiting', tries: 0 } : null })
+    save({ state: blocked.length ? 'blocked' : 'ready', story, ref, refs, with: group.map(t => t.id), from: d.from, trouble: thing.asked ? !!thing.trouble : v.kind === 'trouble', post, reply: null, tagged: true, checked: blocked.length ? null : mark(post), blocked, problem: line(d.problem), people: line(d.people), now: line(d.now), early: thing.kind === 'card' && !has(all, d.out) ? line(d.early) : null, also, ready: now(), site, demo: !!src.demo, media: s.media ? { state: 'waiting', tries: 0 } : null })
     if (store.get(thing.id)?.post === post) for (const t of group) store.update(t.id, t => t.why === 'small' ? { ...t, why: 'same', reason: null } : null)
   }
 
@@ -399,7 +426,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
           const before = store.all().filter(x => x.id !== t.id && passed(x) && x.media?.state === 'ready' && x.media.kind === 'video').sort((a, b) => b.media.at - a.media.at)
           const last = async fits => { for (const x of before) if (fits(x) && (await cleared([x], r, fresh)).length) { along.push(x); return x.media } }
           const past = { style: (await last(() => true))?.style ?? null, keys: (await last(x => x.state === 'sent' && x.media.keys))?.keys ?? null }
-          const is = await film({ thing: t, tag: t.site?.tag ?? t.tag ?? null, post: t.post, name: t.site?.name ?? (stands(t.post, t.called) ? t.called : null), unnamed: unnamed(t), repo: t.site?.repo ?? null, link: t.site?.link ?? null, refs, story: t.story, early: t.early ?? null, big: !t.trouble && !t.with?.length, past, music: settings().music || null, o, hub, known: open, ask, safe, folder: folderOf(t.id, run), signal: stop.signal, step: s => { if (filming) filming.step = s; changed() }, log })
+          const is = await film({ thing: t, tag: t.site?.tag ?? t.tag ?? null, post: t.post, name: t.site?.name ?? (stands(t.post, t.called) ? t.called : null), unnamed: unnamed(t), repo: t.site?.repo ?? null, link: t.site?.link ?? null, refs, story: t.story, early: t.early ?? null, big: !t.trouble && !t.with?.length, past, music: settings().music || null, o, hub, known: open, ask, safe, barred: text => !!wordIn(text, r.rules.words), folder: folderOf(t.id, run), signal: stop.signal, step: s => { if (filming) filming.step = s; changed() }, log })
           if (barred) throw barred
           save(is)
         } catch (e) {
@@ -466,7 +493,7 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
     where: t.state === 'excluded' ? 'out' : YOURS.includes(t.state) ? 'you' : t.state === 'sent' ? 'done' : t.state === 'pending' ? 'busy' : t.state === 'maybe' && t.anew ? 'you' : 'more',
     post: t.state === 'excluded' ? null : t.post ?? null, reply: t.reply ?? null, length: t.post ? weigh(withCredit(t.post, creditFor(t))) : 0, credit: creditFor(t), story: t.story ?? null, problem: t.problem ?? null, people: t.people ?? null, now: t.now ?? null, also: t.also ?? [], blocked: t.state === 'blocked' ? t.blocked : [],
     // Only the very words that passed both checks get a link.
-    link: ['ready', 'opened'].includes(t.state) && passed(t) && t.checked === mark(whole(t)) && fits(t.post, creditFor(t)) ? linkFor(withCredit(t.post, creditFor(t))) : null, sentAt: t.sentAt ?? null, unnamed: t.post && EDITS.includes(t.state) && unnamed(t) ? t.called : null,
+    link: ['ready', 'opened'].includes(t.state) && passed(t) && t.checked === mark(whole(t)) && fits(t.post, creditFor(t)) ? linkFor(withCredit(t.post, creditFor(t))) : null, sentAt: t.sentAt ?? null, unnamed: t.post && EDITS.includes(t.state) && unnamed(t) ? t.called : null, advert: t.post && EDITS.includes(t.state) ? advert(t.post) : null,
     media: t.media || FILMED.includes(t.state) ? filmOf(t) : null
   })
   const list = () => {

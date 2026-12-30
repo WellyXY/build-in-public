@@ -1,10 +1,13 @@
 // Pictures of the real product for a post. From the internet only what somebody who is not signed in can open: every one is fetched without
 // any of the user's sign-ins, from GitHub's own picture addresses, and nowhere else. A card adds the ones Orca lists for it.
 import { kindOf } from '../pics.mjs'
+import { createHash } from 'node:crypto'
 import { listed, readShown } from '../shown.mjs'
+import { allOf } from './rules.mjs'
 import { demoPage } from './sources.mjs'
 
-const BIG = 5 * 2 ** 20, FILM = 40 * 2 ** 20, HOPS = 4, MOST = 6, LOOK = 14
+const BIG = 5 * 2 ** 20, FILM = 40 * 2 ** 20, HOPS = 4, MOST = 6, LOOK = 14, OWN = 4 // OWN: how many of a card's own pictures
+const THIN = 300 // a side panel is narrow, and a bot takes its picture as it is
 const HOSTS = /^(?:github\.com|raw\.githubusercontent\.com|user-images\.githubusercontent\.com|objects\.githubusercontent\.com|github-production-user-asset-[a-z0-9]+\.s3\.amazonaws\.com)$/
 const PLACE = /^https:\/\/(?:github\.com\/(?:user-attachments\/assets\/[\w-]+|[\w.-]+\/[\w.-]+\/(?:assets|raw|blob)\/.+)|user-images\.githubusercontent\.com\/.+|raw\.githubusercontent\.com\/.+)$/
 const TYPE = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }
@@ -67,22 +70,26 @@ export const shownIn = (text, from, base = null) => {
   return out
 }
 
+const ICON = /\b(?:icon|logo)\b/i
 const tokens = s => new Set(String(s ?? '').toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])
 /** Up to six pictures for what is told, the likeliest first: from the change's own page, the notes, the product's front page, and the card.
- *  `stills(data)`: a few pictures out of a film. Gives { list, seen }: `seen` counts what was there at all. */
-export const gather = async ({ hub, o, thing, tag = thing.tag, repo, refs = [], story, get = fetch, stills = async () => [] }) => {
-  const found = [], read = async f => { try { return await f() } catch { return null } }
+ *  `barred(text)`: words the user leaves out; a comment or a name that holds one gives no picture. `stills(data)`: a few pictures out of a film. Gives { list, seen }: `seen` counts what was there at all. */
+export const gather = async ({ hub, o, thing, tag = thing.tag, repo, refs = [], story, get = fetch, barred = () => false, stills = async () => [] }) => {
+  const found = [], had = new Set(), read = async f => { try { return await f() } catch { return null } }
   if (repo) {
     for (const n of refs) { const p = await read(() => hub.read(`repos/${repo}/issues/${n}`)); found.push(...shownIn(p?.body, `page of #${n}`)) }
     if (tag) { const r = await read(() => hub.read(`repos/${repo}/releases/tags/${encodeURIComponent(tag)}`)); found.push(...shownIn(r?.body, `notes of ${tag}`)) }
     const r = await read(() => hub.read(`repos/${repo}/readme`))
     if (r?.content) found.push(...shownIn(Buffer.from(r.content, 'base64').toString('utf8'), 'front page of the project', `https://raw.githubusercontent.com/${repo}/HEAD/${r.path ?? ''}`))
   }
+  // `had`: the card's own pictures, which often stand on the project's page as well.
   const want = tokens(story), score = x => [...tokens(x.says)].filter(w => want.has(w)).length * 2 + (x.from.startsWith('page') ? 3 : x.from.startsWith('notes') ? 1 : 0)
-  const list = [], keep = (data, type, x) => { const s = sizeOf(data); if (s && s[0] >= 600 && s[1] >= 200 && !(s[0] === s[1] && /\b(?:icon|logo)\b/i.test(x.says)) && list.length < MOST) list.push({ data, type, width: s[0], height: s[1], says: x.says, from: x.from, when: x.when ?? null, demo: !!x.demo }) }
+  const list = [], keep = (data, type, x) => { const s = sizeOf(data), own = x.from === 'the card', id = createHash('sha256').update(data).digest('hex'); if (s && s[0] >= (own ? THIN : 600) && s[1] >= (own ? THIN : 200) && !(s[0] === s[1] && ICON.test(x.says)) && list.length < MOST && !(had.has(id) && !own)) { if (own) had.add(id); list.push({ data, type, width: s[0], height: s[1], says: x.says, from: x.from, when: x.when ?? null, demo: !!x.demo }) } }
   if (thing.kind === 'card' && o) {
-    const r = await read(() => o.call('item', 'events', 'bot', 'item', 'show', String(thing.n)))
-    for (const p of listed([...r?.item?.images ?? [], ...(r?.events ?? []).slice(-12).flatMap(e => e.images ?? e.data?.images ?? [])]).slice(-3)) {
+    // All of the card's comments: the pictures often came with an early one, and only talk after it. The newest of each name, and one of a light and a dark one.
+    const r = await read(() => allOf(o, thing.n)), all = listed([...r?.item?.images ?? [], ...(r?.events ?? []).filter(e => !barred(e.data?.text ?? '')).flatMap(e => e.images ?? e.data?.images ?? [])]).filter(p => !ICON.test(p.name.replace(/[-_.]/g, ' ')) && !barred(p.name))
+    const alone = [...new Map(all.map(p => [p.name.replace(/[-_ ](?:dark|light)(?=[-_ .]|$)/i, '').toLowerCase(), p])).values()], rank = p => (/\.gif$/i.test(p.name) ? -9 : 0) + (sideOf(p.name) ? 5 : 0) + score({ says: p.name.replace(/[-_.]/g, ' '), from: '' })
+    for (const p of alone.map((p, i) => ({ p, i })).sort((a, b) => rank(b.p) - rank(a.p) || a.i - b.i).slice(0, OWN).map(x => x.p)) {
       const parts = []; let at = 0, x
       do { x = await readShown(p.path, at); if (x.ok) parts.push(Buffer.from(x.data, 'base64')); at = x.next } while (x.ok && at !== null)
       const b = Buffer.concat(parts)
@@ -90,7 +97,8 @@ export const gather = async ({ hub, o, thing, tag = thing.tag, repo, refs = [], 
     }
   }
   // Two places are for the front page: a page about repairs often shows only measurements.
-  const front = x => x.from.startsWith('front'), all = found.map((x, i) => ({ ...x, i, s: score(x) })).sort((a, b) => b.s - a.s || a.i - b.i), few = Math.min(2, all.filter(front).length)
+  // A moving picture is seen by its first moment only, which is often a title: it comes after the ones that stand still.
+  const front = x => x.from.startsWith('front'), all = found.map((x, i) => ({ ...x, i, s: score(x) - (/\.gif(?:$|\?)/i.test(x.url) ? 9 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i), few = Math.min(2, all.filter(front).length)
   // The two sides of the change come first, so that neither is left out for want of room: the likeliest "before", and the "after" that stands next below it.
   const was = all.filter(x => x.when === 'before' && !front(x)), pairs = was.map(b => [b, all.filter(x => x.when === 'after' && !front(x)).sort((x, y) => (x.i < b.i) - (y.i < b.i) || Math.abs(x.i - b.i) - Math.abs(y.i - b.i))[0]]).filter(p => p[1]), pair = pairs.sort((p, q) => q[0].s + q[1].s - p[0].s - p[1].s)[0] ?? []
   for (const x of [...new Set([...pair, ...all.filter(x => !front(x))])].slice(0, LOOK).concat( all.filter(front).slice(0, 4))) {

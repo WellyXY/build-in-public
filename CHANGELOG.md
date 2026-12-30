@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3
+
+- Drafts begin with what went wrong, in short sentences, as you would tell a friend. One that sounds like an advert is written again, twice at most; if it still does, it stays and the draft says so. Drafts are now written and corrected by Opus, which uses more of your Claude plan.
+- More posts get a video. The plugin now finds the screenshots of your own public GitHub project when the task names its market page first, those attached to an early comment, and narrow ones of a side panel.
+- Screenshots with example data are used when their page or the task says that the data is made up. The video then says “example data”. Before, they were left out.
+- A “before” picture of an empty list is no longer thrown away.
+- A post names the product by the first heading of its public page, never “the market page”.
+- A product that people can get for the first time always counts as big enough for a post.
+
 ## 0.1.2
 
 - Leave out what must not go to Claude: tasks with certain words in them, tasks of a bot, or single tasks. It is checked on your computer, before a task is queued and again before every question to Claude and before X is opened. Drafts and tasks from earlier versions are checked too.

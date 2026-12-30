@@ -38,7 +38,7 @@ export const cardNews = async (o, was, now) => {
   return { news, stages, bots: bots.map(b => ({ id: b.id, name: b.name ?? b.id })) }
 }
 
-const FAKE = /\b(?:demo|sample|seeded|dummy|fake|mock|example|made[- ]up|fictional|invented)\b|\u793a\u7bc4|\u793a\u8303|\u5047\u8cc7\u6599|\u5047\u6570\u636e|\u865b\u69cb|\u865a\u6784|\u7bc4\u4f8b|\u8303\u4f8b/i, SHOWS = /\b(?:data|people|persons?|names?|numbers?|faces?|accounts?|pictures?|screenshots?|images?)\b|\u8cc7\u6599|\u6570\u636e|\u4eba|\u540d|\u6578\u5b57|\u6570\u5b57|\u5716|\u56fe|\u756b\u9762|\u753b\u9762/i
+const FAKE = /\b(?:demo|sample|seeded|dummy|fake|mock|example|made[- ]up|fictional|invented)\b|\u793a\u7bc4|\u793a\u8303|\u5047\u8cc7\u6599|\u5047\u6570\u636e|\u865b\u69cb|\u865a\u6784|\u7bc4\u4f8b|\u8303\u4f8b|(?:\u7de8|\u7f16)(?:\u7684|\u9020)/i, SHOWS = /\b(?:data|people|persons?|names?|numbers?|faces?|accounts?|pictures?|screenshots?|images?)\b|\u8cc7\u6599|\u6570\u636e|\u4eba|\u540d|\u6578\u5b57|\u6570\u5b57|\u5716|\u56fe|\u756b\u9762|\u753b\u9762/i
 const UNSAID = /\b(?:not?|never|without|isn't|aren't|instead of)\b[^,;]{0,25}(?:demo|sample|seeded|dummy|fake|mock|example|made|fictional|invented)|(?:\u4e0d\u662f|\u6c92\u6709|\u6ca1\u6709|\u975e)/i
 /** Do the notes say that what the pictures show is made up? It changes the line below the film, and nothing about what is covered. */
 export const demoOf = text => String(text ?? '').split(/[.!?\u3002\uff01\uff1f\n]/).some(s => FAKE.test(s) && SHOWS.test(s) && !UNSAID.test(s))
@@ -109,6 +109,15 @@ export const orcaPlugin = async (hub, repo, about) => {
   const read = async p => { try { return await hub.read(`repos/${repo}/${p}`) } catch { return null } }
   const says = saysPlugin(about) || saysPlugin(Buffer.from((await read('readme'))?.content ?? '', 'base64').toString('utf8'))
   return says && (await read('contents/orca-plugin.json'))?.type === 'file'
+}
+
+/** What a product's own public page says of it: its name, which is the first heading, and the words, without pictures, tables and commands. null when it cannot be read. */
+export const frontPage = async (hub, repo) => {
+  try {
+    const raw = Buffer.from((await hub.read(`repos/${repo}/readme`)).content, 'base64').toString('utf8').replace(/<!--[\s\S]*?-->/g, ''), name = /^#\s+(.+)$/m.exec(raw)?.[1].replace(/[*_`]|<[^>]*>/g, '').trim() ?? null
+    const text = cut(raw.replace(/```[\s\S]*?```/g, '').replace(/!\[[^\]]*\]\([^)]*\)|<[^>]*>/g, '').replace(/^\s*\|.*$/gm, '').replace(/\n{3,}/g, '\n\n'), 4500)
+    return text ? { name: name && [...name].length <= 40 ? name : null, text } : null
+  } catch { return null }
 }
 
 /** `own`: the repository is the user's. Somebody else's plugin is not told as the user's, so nobody is named for it. */

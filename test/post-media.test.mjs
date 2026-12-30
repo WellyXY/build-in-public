@@ -10,7 +10,7 @@ import { find } from '../src/post/ask.mjs'
 import { film as real, openPage } from '../src/post/render.mjs'
 import { start, under } from '../src/post/music.mjs'
 import { covered, endPlace, seenBy, stage } from '../src/post/stage.mjs'
-import { fetchOpen, shownIn } from '../src/post/pictures.mjs'
+import { fetchOpen, gather, shownIn } from '../src/post/pictures.mjs'
 import { demoOf, releaseStory } from '../src/post/sources.mjs'
 import { accounts, finish, roomFor, saysPlugin } from '../src/post/tail.mjs'
 import { isOpen, weigh } from '../src/post/leak.mjs'
@@ -89,12 +89,12 @@ test('names stay only on pictures from the public project the post leads to, and
   const mail = await shoot({ eye: () => ({ ...account, text: 'octo octo@example.com' }) }); assert.deepEqual([mail.state, mail.why], ['none', 'held'])
 })
 
-test('made-up data is left out of the film, and the card says so; real data goes in', async () => {
+test('made-up data that no page owns up to is left out of the film, and the card says so; example data that is called so goes in, and the film says so', async () => {
   const near = s => `## Proof\n\n${s}\n\n![the list](${AT})`
   assert.equal((await shoot({ body: near('Dev build.') })).kind, 'video')
-  for (const x of [{ body: near('Dev build with sample data.') }, { kind: 'card', body: '', demo: true }, { direct: { pictures: pictures(1, { 1: { made_up: true } }), ...plain() } }]) {
-    const m = await shoot(x); assert.deepEqual([m.state, m.file], ['none', undefined]); assert.ok(m.why && m.notes.length, JSON.stringify(x))
-  }
+  // The page owns up to it: the real product with example data, and the film says so. Nobody owns up to it: left out.
+  for (const x of [{ body: near('Dev build with sample data.') }, { kind: 'card', body: '', demo: true }]) { const m = await shoot({ ...x, direct: { pictures: pictures(1, { 1: { made_up: true } }), ...plain() } }); assert.equal(m.kind, 'video'); assert.match(scenes(m).at(-1).foot, /example data/) }
+  { const m = await shoot({ direct: { pictures: pictures(1, { 1: { made_up: true } }), ...plain() } }); assert.deepEqual([m.state, m.file], ['none', undefined]); assert.ok(m.why && m.notes.length) }
   for (const s of ['The people in the pictures are made up.', 'Screenshots with demo data.', '\u756b\u9762\u88e1\u7684\u6578\u5b57\u662f\u793a\u7bc4\u8cc7\u6599']) assert.ok(demoOf(s), s)
   for (const s of ['', 'It shows who is first.', 'There is no demo data in the pictures.', 'The demo went well.', 'I made up my mind. The pictures are attached.']) assert.ok(!demoOf(s), s)
 })
@@ -258,7 +258,7 @@ test('no row is sliced at the edge of the last picture, even when the part the A
 test('before and after are compared only when the page has both and both passed; the result is never told over the trouble', async () => {
   const pic = (label, n) => `**Phone, ${label}**\n\n![the list](${AT}${n})`, whole = [0, 0, 1, 1]
   const direct = (_, p) => ({ pictures: pictures(p.length), pair: { before: 1, after: 2, beforeBox: whole, afterBox: whole }, ...plain(2) }), kinds = m => scenes(m).map(s => s.type)
-  const both = await shoot({ body: `${pic('before', 1)}\n\n${pic('after', 2)}`, direct }); assert.deepEqual(kinds(both), ['words', 'pair', 'show', 'end'])
+  const both = await shoot({ body: `${pic('before', 1)}\n\n${pic('after', 2)}`, direct: (_, p) => ({ ...direct(_, p), pictures: pictures(p.length, { 1: { headless: true } }) }) }); assert.deepEqual(kinds(both), ['words', 'pair', 'show', 'end']) // the list that is not there is what was wrong
   const one = await shoot({ body: `${pic('after', 1)}\n\n${pic('after', 2)}`, direct }); assert.deepEqual(kinds(one), ['words', 'show', 'end']) // the AI says it is a pair; the page does not
   const held = await shoot({ body: `${pic('before', 1)}\n\n${pic('after', 2)}`, direct, eye: (k, n) => n === 1 ? { text: 'Dana Smith' } : {} }); assert.deepEqual(kinds(held), ['words', 'show', 'end'])
   const wrong = await shoot({ body: pic('before', 1), direct: (_, p) => ({ pictures: pictures(p.length), ...plain(1) }) }); assert.ok(wrong.kind !== 'video')
@@ -466,4 +466,30 @@ test('a real film: silent without music; a short file lasts to the end; one that
       if (sounds) for (const [, from] of said.matchAll(/silence_start: ([\d.]+)/g)) assert.ok(from > r.ms / 1000 - 1, `silent from ${from}`)
     }
   } finally { await page.close() }
+})
+
+const sized = (w, h, k) => { const b = Buffer.alloc(41); png.copy(b); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); b[40] = k; return b }
+const attach = (name, w, h, k) => { const f = path.join(process.env.ORCA_USER_DATA_PATH, 'agent-session-attachments', `p${k}`, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, sized(w, h, k)); return { name, path: f } }
+const comment = (n, text, images = []) => ({ id: `e${n}`, kind: 'commented', at: 1, actor: { kind: 'bot' }, data: { text, images } })
+test('the pictures for a film: from the project beside the market page, early comments and narrow panels; never icons, a stranger, a private project, another task or a left-out comment', async () => {
+  const MARKET = 'https://market.example/plugins/me/tool', README = `# Tool Box\n\nIt keeps lists.\n\n![the list](${AT})`
+  const early = [comment(1, 'see', [attach('list.png', 1600, 1000, 1), attach('icon.png', 400, 400, 2)]), comment(2, 'made for Larkspur', [attach('client.png', 1600, 1000, 3)]), ...Array.from({ length: 20 }, (_, i) => comment(3 + i, 'talk'))], sides = [comment(40, 'both', [attach('panel-before.png', 350, 900, 4), attach('panel-after.png', 350, 900, 5)])]
+  // The whole way: a finished task, what its film is asked for, and what is gathered for that.
+  const run = async ({ lines, events = [], open = async () => true, push = true, dead = false }) => {
+    const hub = { read: async p => { if (dead) throw new Error('404'); if (p.endsWith('/readme')) return { path: 'README.md', content: Buffer.from(README).toString('base64') }; if (/^repos\/[^/]+\/[^/]+$/.test(p)) return { private: false, permissions: { push } }; throw new Error('none') }, remote: async () => null }
+    let got = null, asked = null; const s = setup({ hub }), p = s.make({ open, film: async x => { asked = x; got = await gather({ ...x, barred: t => /Larkspur/.test(t), get: async () => reply(200, {}, sized(1200, 800, 9)) }); return { state: 'none', why: 'no_picture' } } })
+    item(s.w, 'b1', 8, { events: [comment(90, 'x', [attach('other.png', 1600, 1000, 6)])] }); const i = item(s.w, 'b1', 7, { description: `<!-- card -->\n${lines}\n` }); await p.tick(); s.clock.t += 3e5
+    Object.assign(i, { status: 'done', closedAt: s.clock.t - 6e4, updatedAt: s.clock.t - 6e4, events }); await p.tick()
+    return { from: (got?.list ?? []).map(x => x.from === 'the card' ? x.says : 'project').sort(), repo: asked?.repo ?? null, link: asked?.link ?? null, name: asked?.name ?? null, state: p.list().items[0].state }
+  }
+  const market = `\u6210\u54c1\uff1a\u5e02\u5834\u9801\u9762\uff5c${MARKET}`, both = `${market}\n\u6210\u54c1\uff1a\u7a0b\u5f0f\u78bc\uff5chttps://github.com/me/tool`
+  for (const [what, x, from, repo] of [
+    ['the project beside the market page', { lines: both }, ['project'], 'me/tool'],
+    ['an early comment, no icon, no left-out comment, no other task', { lines: market, events: early }, ['list.png'], null],
+    ['a narrow panel, before and after', { lines: market, events: sides }, ['panel-after.png', 'panel-before.png'], null],
+    ['a private project', { lines: both, open: async () => false }, [], null],
+    ['a project that cannot be read, and is not the page\'s', { lines: both.replace('me/tool\n', 'x/y\n'), dead: true }, [], null],
+    ['somebody else\'s project', { lines: both.replace('com/me/tool', 'com/other/thing'), push: false }, [], null],
+    ['nothing at all', { lines: market }, [], null]
+  ]) { const r = await run(x); assert.deepEqual([r.from, r.repo, r.state], [from, repo, 'ready'], what); assert.ok(r.link.startsWith('https://market.example/'), what); assert.ok(!/\u9801\u9762|other|thing/.test(r.name ?? ''), what) }
 })

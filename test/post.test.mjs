@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 import { EngineError, MODELS } from '../src/post/ask.mjs'
-import { faults, refOf } from '../src/post/index.mjs'
+import { advert, faults, refOf } from '../src/post/index.mjs'
 import { editor, guard, judge, writer } from '../src/post/prompts.mjs'
 import { slug, stable } from '../src/post/sources.mjs'
 import { brain, card, H, item, POST, setup, T, TAIL, temp, world } from './post-fake.mjs'
@@ -483,4 +483,12 @@ test('a full or read-only disk is a code in the panel, not a crash', async () =>
 test('which tags and addresses count', () => {
   const ok = t => stable({ tag_name: t }); assert.deepEqual(['v1.2.3', '2026.12.1', 'desktop-v3', 'v1.2.3-rc.1', 'v2.0b-beta', '1.0.0-nightly.3', 'v3-dev'].map(ok), [true, true, true, false, false, false, false])
   assert.deepEqual(['git@github.com:a/b.git', 'https://github.com/a/b', 'ssh://git@github.com/a/b.c.git', 'https://gitlab.com/a/b', null].map(slug), ['a/b', 'a/b', 'a/b.c', null, null])
+})
+
+test('a draft that sounds like an advert is written again, twice at most; then it stays, and the card says why', async () => {
+  for (const s of ['Want to see your tasks as cards?\n\nThere is an app for it.', 'Lists get long. If you have many, try my add-on, Box.', 'Lists get long.\n\nNow you can sort them.']) assert.ok(advert(s), s)
+  for (const s of ['Something on my Mac kept opening an app and closing it a second or two later.\n\nIt was my own AI agents. I sent Orca a fix and it got merged. Now those test runs hide both.', 'I want to see one list. I try to open it and it jumps.']) assert.equal(advert(s), null, s)
+  const AD = `Want to keep your place? ${POST}`, s = await finished({ ai: brain({ write: () => ({ post: AD }), edit: () => ({ post: AD, early: AD, is: AD, who: AD, from: ['KIND:'] }) }) })
+  assert.deepEqual([s.one().state, jobs(s.ai), s.one().advert], ['ready', 'edit edit guard judge write', 'Want to keep your place?'])
+  await s.p.tick(); assert.equal(s.ai.calls.length, 5)
 })

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "build-in-public",
   "name": "Build in Public",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Finish something big, and a draft post for X is waiting, with a short video when there are screenshots to show. Your own Claude Code writes it from your finished tasks and releases. Nothing is posted until you press Post on X yourself.",
   "license": "MIT",
   "icon": "images/icon.png",
