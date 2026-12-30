@@ -243,11 +243,13 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
       const g = await hub.read(`repos/${repo}`); return g.private === false && g.permissions?.push === true
     } catch { return false }
   }
-  /** Where the product's own public page is: the project the card names beside the first address, or the one an earlier card of the same product had. */
-  const homeOf = async (thing, src) => {
+  /** Where the product's own public page is: the project the card names beside the first address, or the one an earlier card of the same product had.
+   *  That card is read again first, however old it is: it may have been left out since. `from`: that card. */
+  const homeOf = async (thing, src, r) => {
     for (const x of src.made ?? []) { const r = repoIn(x.url); if (r && await isMine(r, src.made)) return { repo: r, link: null } }
-    const f = !src.made?.length && !src.pulls?.length && family(thing.title), t = f && store.all().filter(t => t.id !== thing.id && t.project === thing.project && family(t.title) === f && t.site?.home && passed(t)).sort((a, b) => b.at - a.at)[0]
-    return t && await isMine(t.site.home, [{ url: t.site.link }]) ? { repo: t.site.home, link: t.site.link && await reach(t.site.link) ? t.site.link : `https://github.com/${t.site.home}` } : null
+    const f = !src.made?.length && !src.pulls?.length && family(thing.title), had = f ? store.all().filter(t => t.id !== thing.id && t.project === thing.project && family(t.title) === f && t.site?.home && passed(t)).sort((a, b) => b.at - a.at) : []
+    let t = null; for (const x of had) if ((await cleared([x], r, fresh)).length) { t = x; break }
+    return t && await isMine(t.site.home, [{ url: t.site.link }]) ? { repo: t.site.home, link: t.site.link && await reach(t.site.link) ? t.site.link : `https://github.com/${t.site.home}`, from: t } : null
   }
   /** What the card says was made: the first with an address a stranger can open and nothing private in it. */
   const product = async src => { for (const [k, x] of (src.made ?? []).entries()) if ((!k || !repoIn(x.url) || await isMine(repoIn(x.url), src.made)) && !(await safe(`${x.name ?? ''} ${x.url}`)).length && await reach(x.url)) return x; return null }
@@ -285,7 +287,8 @@ export const posts = ({ o, dir, store = postStore(path.join(dir, 'auto-posts')),
       if (v.write !== true && !v.same && named.length && thing.kind === 'release') { more = await pages(hub, thing, refs = named); v = await ask('judge', judge, `${material}${more}`) }
       if (v.same) return save({ ...putBy('same'), reason: v.why ?? null })
     }
-    const home = thing.kind === 'card' ? await homeOf(thing, src) : null, front = home && await frontPage(hub, home.repo)
+    const home = thing.kind === 'card' ? await homeOf(thing, src, r) : null, front = home && await frontPage(hub, home.repo)
+    if (home?.from && !along.some(t => t.id === home.from.id)) along.push(home.from) // its address goes with every question from here on
     if (thing.kind === 'card' && !thing.asked) called = await calledIn(v.product, src, s)
     if (front?.name) called = await calledIn(front.name, { text: front.name }, s) ?? called // the product's own page knows best what it is called
     const ids = Array.isArray(v.with) ? v.with : [], group = thing.asked ? await cleared(store.all().filter(t => ids.includes(t.id) && t.state !== 'excluded'), r) : few.filter(t => ids.includes(t.id)) // written again: they are marked as told by now

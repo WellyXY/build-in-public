@@ -139,7 +139,7 @@ const NOTE = {
   ref_closed: () => 'Your example film could not be opened. Attach the file itself to the task, with “reference” in its name.'
 }
 const told = m => [m.people ? `It shows ${m.people === 1 ? 'the public account of 1 real person' : `public accounts of ${Number(m.people)} real people`}.` : '', ...(m.notes ?? []).map(n => known(NOTE, n?.what)?.(n) ?? '')].filter(Boolean).map(x => `<p class="p-m">${e(x)}</p>`).join('')
-const issues = m => m.issues?.length ? `<div class="p-iss"><b>${noFilm(m) ? 'What was wrong with the video' : 'Still wrong with it'}</b><ul>${m.issues.map(x => `<li>${e(x.what)}</li>`).join('')}</ul></div>` : ''
+const issues = (m, title = noFilm(m) ? 'What was wrong with the video' : 'Still wrong with it') => m.issues?.length ? `<div class="p-iss"><b>${title}</b><ul>${m.issues.map(x => `<li>${e(x.what)}</li>`).join('')}</ul></div>` : ''
 /** Which film of a post is on: its kind of music is part of the name, and so is when it was made, so one never stands in for another. */
 export const trackOf = (t, s) => { const l = t.media?.tracks ?? [], at = s.heard?.[t.id]; return (l.find(x => x.id === at) ?? l.find(x => x.id === t.media.pick) ?? l[0])?.id ?? null }
 export const clipOf = (t, track) => `${t.id} ${t.media.at} ${track ?? ''}`
@@ -173,13 +173,17 @@ const media = (t, s) => {
   if (!m || !['ready', 'opened'].includes(t.state)) return ''
   if (m.state === 'waiting' || m.state === 'making') return `${m.old ? '<p class="p-m">You changed the words, so the earlier video no longer fits and is not shown.</p>' : ''}${progress(m, gone)}`
   // Said first, above the picture, with the way to try again right there: a picture alone would look as if nothing else had been wanted.
-  const none = noFilm(m) && m.why !== 'older' ? `<div class="p-nov" role="status"><b>The video was not made</b><p class="p-m">${e(lost(m))}</p>${issues(m)}${more(t, 'Try the video again')}</div>` : ''
+  // After one more try it is the reason of that one.
+  const last = m.redo ? { ...m, ...m.redo } : m
+  const none = noFilm(m) && m.why !== 'older' ? `<div class="p-nov" role="status"><b>The video was not made</b><p class="p-m">${e(lost(last))}${m.redo ? ' The earlier picture stays.' : ''}</p>${issues(last)}${more(t, 'Try the video again')}</div>` : ''
   if (m.state !== 'ready') return none ? `${none}${told(m)}${row(yours(t, s))}` : `<p class="p-m">${e(lost(m))}</p>${issues(m)}${told(m)}${more(t, m.why === 'older' ? 'Make a video' : 'Try the video again')}${row(yours(t, s))}`
   const film = m.kind === 'video', what = film ? 'video' : 'picture', cover = s.covers?.[t.id], music = film && m.tracks?.length ? m.tracks : null, mine = music?.find(x => x.id === m.pick), now = trackOf(t, s), it = music?.find(x => x.id === now)
   const pick = music ? `<div class="p-music"><b>Pick the music</b><p class="p-m">AI can't hear. Listen to each one yourself.</p><div class="p-moods" role="group" aria-label="Music">${music.map(x => `<button data-post="hear" data-id="${e(t.id)}" data-track="${e(x.id)}" aria-pressed="${x.id === now}">${known(MOOD, x.mood) ?? 'Music'}${x.id === m.pick ? ' ✓' : ''}</button>`).join('')}</div><p class="p-m">${e(it.title)} by ${e(it.by)}, ${e(it.license)}</p><div class="p-do">${it.id === m.pick ? '<em>You picked this one</em>' : btn('pick', 'Use this music', t.id, 'main', ` data-track="${e(it.id)}"`)}</div></div>` : ''
   const how = steps(t, s)
-  const again = m.again ? progress({ ...m.again, has: true }, gone) : m.redo ? `<p class="p-m">The new try did not work, so the earlier video stays. ${e(lost(m.redo))}</p>` : ''
-  return `<div class="p-film">${none}${film ? player(t, s) : cover ? `<img src="${e(cover)}" alt="The picture for this post">` : ''}${again}${none ? '' : issues(m)}${pick}${how}${!none && known(ONLY, m.why) ? `<p class="p-m">${ONLY[m.why]}</p>` : ''}${told(m)}${m.own ? '<p class="p-m">This is your own video. Nobody checked it for private things.</p>' : ''}${none ? '' : more(t, film ? 'Make another video' : 'Try the video again')}${row(yours(t, s))}</div>`
+  const again = m.again ? progress({ ...m.again, has: true }, gone) : m.redo && !none ? `<p class="p-m">The new try did not work, so the earlier video stays. ${e(lost(m.redo))}</p>${issues(m.redo, 'What was wrong with the new try')}` : ''
+  // While a new one is made, what was wrong with the earlier one is not news any more. A video that stays until tomorrow keeps it: it can still be posted.
+  const quiet = !!m.again && (!film || !m.again.why)
+  return `<div class="p-film">${none}${film ? player(t, s) : cover ? `<img src="${e(cover)}" alt="The picture for this post">` : ''}${again}${none || quiet ? '' : issues(m)}${pick}${how}${!none && !quiet && known(ONLY, m.why) ? `<p class="p-m">${ONLY[m.why]}</p>` : ''}${told(m)}${m.own ? '<p class="p-m">This is your own video. Nobody checked it for private things.</p>' : ''}${none ? '' : more(t, film ? 'Make another video' : 'Try the video again')}${row(yours(t, s))}</div>`
 }
 const body = (t, b, s) => {
   const edit = editing(t, s), p = b.posts, d = draftOf(s, t.id), says = why(t)

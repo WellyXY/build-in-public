@@ -7,9 +7,10 @@
 - Screenshots with example data are used when their page or the task says that the data is made up. The video then says “example data”. Before, they were left out.
 - A “before” picture of an empty list is no longer thrown away.
 - The camera of a video keeps one part of the screenshot in view and comes nearer. Before, it went there from the whole page and ran over words on the way, and the last check then turned the video down.
-- A video about a small thing is corrected once when words in it are cut off. Before, there was only a picture.
+- A video about a small thing is corrected once when words in it are cut off, or when what it shows does not match the post. Before, there was only a picture.
 - When no video could be made, the draft and the list say so first, with the reason and **Try the video again**.
 - A post names the product by the first heading of its public page, never “the market page”.
+- To say what a product is, the plugin reads the front page (README) of your own public GitHub project and sends it to Claude, when the task or an earlier task of the same product names that project.
 - A product that people can get for the first time always counts as big enough for a post.
 
 ## 0.1.2

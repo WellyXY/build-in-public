@@ -118,3 +118,16 @@ test('the word comes in the middle: that question was asked and none after it, w
   const f = [1, 2, 3].map(k => item(s.w, 'b1', k)); await s.p.tick(); for (const i of f) { s.clock.t += 5 * MIN; if (i === f[2]) { s.clock.t += 864e5; NAMED(f[1]) } end(s, i); await s.p.tick() }
   assert.deepEqual(past, [null, 'style 1', 'style 1'])
 })
+test('an earlier task of the same product lends its public page only after it was read again, however old it is; left out or unreadable, none of it goes out', async () => {
+  const D = 24 * H, TOLD = { post: 'You could lose your place in a long list. Tool, also called Marigold, keeps it where you left it. Not out yet.', early: 'Not out yet.', is: 'long list', who: 'You', problem: 'p', people: 'q', now: 'n', out: null }, LENT = /MARIGOLDPAGE|me\/tool|market\.example/
+  const hub = { remote: async () => null, read: async p => { if (/^repos\/me\/tool\/readme/.test(p)) return { content: Buffer.from('# Marigold\n\nMARIGOLDPAGE').toString('base64') }; if (p === 'repos/me/tool') return { private: false, permissions: { push: true } }; throw new Error('404') } }
+  for (const [what, before, during, lent] of [['not left out', null, null, true], ['left out since', NAMED, null, false], ['cannot be read', (a, s) => { s.w.items.b1 = s.w.items.b1.filter(i => i !== a) }, null, false], ['left out while the next is written', null, NAMED, false]]) {
+    let a, on = false; const films = [], s = setup({ hub, ai: brain({ write: () => { if (on) during?.(a); return TOLD } }) }); s.p = s.make({ film: async x => { films.push([x.repo, x.link]); return FILM } }); list(s)
+    a = item(s.w, 'b1', 7, { title: 'Marigold: first', description: '<!-- card -->\n成品：Tool｜https://market.example/x\n成品：source code｜https://github.com/me/tool' }); const b = item(s.w, 'b1', 8, { title: 'Marigold: second' })
+    await s.p.tick(); s.clock.t += 5 * MIN; end(s, a); await s.p.tick(); assert.equal(s.store.get('card:7:done').site.home, 'me/tool'); await s.p.sent({ id: 'card:7:done' })
+    s.clock.t += 31 * D; before?.(a, s); let n = s.ai.calls.length; films.length = 0; on = true; end(s, b); await s.p.tick()
+    if (during) { assert.deepEqual([s.ai.calls.at(-1).job, one(s, 8).state], ['write', 'pending'], what); n = s.ai.calls.length; await later(s) } // that question was asked and none after it; then it begins anew
+    const out = JSON.stringify([s.ai.calls.slice(n).map(({ gave, ...c }) => c), films, s.store.get('card:8:done')])
+    assert.equal(one(s, 8).state, 'ready', what); assert.ok(films.length, what); assert.equal(LENT.test(out), lent, what)
+  }
+})
